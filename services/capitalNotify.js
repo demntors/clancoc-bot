@@ -237,7 +237,7 @@ async function notifyRaidReminder(bot, season) {
   if (msLeft < 6 * 60 * 60 * 1000 || msLeft > 18 * 60 * 60 * 1000) return;
 
   const members = season.members || [];
-  // No member rows yet, or everyone already attacked → no reminder
+  // No member rows yet, or everyone already attacked → do not send reminder
   if (members.length === 0) return;
   const pendingMembers = members.filter((m) => memberAttackCount(m) <= 0);
   if (pendingMembers.length === 0) return;
@@ -249,8 +249,7 @@ async function notifyRaidReminder(bot, season) {
 
   const lang = await groupLang();
   const pending = await buildPendingHtml(members, lang);
-  // Safety: never send a reminder body that says "all attacked"
-  if (!pending || pending.includes('all_attacked')) {
+  if (!pending) {
     try {
       await releaseNotification(raidKey, event);
     } catch (_) {}
