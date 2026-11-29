@@ -36,6 +36,11 @@
     "lose": "Loss",
     "tie": "Tie"
   },
+  "app": {
+    "prompt": "📱 Clan panel (Mini App)\nTap the button below to open war status, raid, and notification settings.",
+    "open_btn": "Open panel",
+    "not_configured": "⚠️ Mini App URL is not configured.\nSet the <code>WEBAPP_URL</code> environment variable to your HTTPS URL.\nExample: <code>https://9bmsts.bot-keep.xyz/miniapp</code>"
+  },
   "cwl": {
     "title": "⚔️ CWL status",
     "not_in_cwl": "The clan is not in CWL right now.",
@@ -50,8 +55,8 @@
   },
   "help": {
     "public": "📖 Bot help",
-    "user": "📖 <b>Bot help</b>\n\n/war — Regular war status\n/cwl — CWL status\n/clan — Clan info\n/capital — Clan Capital status\n/raid — Raid Weekend status\n/link #TAG — Link a Clash account\n/unlink #TAG — Unlink an account\n/myaccounts — Your linked accounts\n/report — Monthly clan report\n/setting — Language & notification settings\n/help — This help",
-    "owner": "📖 <b>Owner help</b>\n\nAll user commands:\n/war /cwl /clan /capital /raid /report /link /unlink /myaccounts /setting\n\nOwner commands:\n/status — Technical status\n/maintenance — Maintenance mode (stops monitor)\n/testnotify — Test group notification\n/testlog — Test log channel\n/testw — Widget preview\n/link TELEGRAM_ID #TAG — Link for someone else\n/unlinkall — Remove all your links\n\n/help — This help"
+    "user": "📖 <b>Bot help</b>\n\n/war — Regular war status\n/cwl — CWL status\n/clan — Clan info\n/capital — Clan Capital status\n/raid — Raid Weekend status\n/app — Mini App panel (group/private)\n/link #TAG — Link a Clash account\n/unlink #TAG — Unlink an account\n/myaccounts — Your linked accounts\n/report — Monthly clan report\n/setting — Language & notification settings\n/help — This help",
+    "owner": "📖 <b>Owner help</b>\n\nAll user commands:\n/war /cwl /clan /capital /raid /app /report /link /unlink /myaccounts /setting\n\nOwner commands:\n/status — Technical status\n/maintenance — Maintenance mode (stops monitor)\n/testnotify — Test group notification\n/testlog — Test log channel\n/testw — Widget preview\n/link TELEGRAM_ID #TAG — Link for someone else\n/unlinkall — Remove all your links\n\n/help — This help"
   },
   "maintenance": {
     "owner_only": "⛔️ Owner only.",
@@ -273,7 +278,7 @@
     "error": "❌ Failed to build report: {{message}}"
   },
   "start": {
-    "message": "Hi 👋\n\nI'm your clan war bot — I stay with the clan and keep track of the fights.\n\n🔍 I auto-watch regular wars and CWL\n📣 I post battle start, end, and 1-hour-left alerts in the group\n📋 I show members, attacks, and defenses with the war commands\n🔗 I link Clash accounts to Telegram for mentions and easier follow-up\n\nCommands: /help\nLanguage & notifications: /setting"
+    "message": "Hi 👋\n\nI'm your clan war bot — I stay with the clan and keep track of the fights.\n\n🔍 I auto-watch regular wars and CWL\n📣 I post battle start, end, and 1-hour-left alerts in the group\n📋 I show members, attacks, and defenses with the war commands\n🔗 I link Clash accounts to Telegram for mentions and easier follow-up\n\nCommands: /help\nLanguage & notifications: /setting\nMini App panel: /app"
   },
   "loading": {
     "default": "⏳ Loading...",
