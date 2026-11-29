@@ -49,6 +49,9 @@ const config = {
     : null,
   clanTag: (process.env.CLAN_TAG || '').replace(/^#/, '').toUpperCase(),
 
+  // Public HTTPS base or full Mini App URL (e.g. https://host/miniapp)
+  webappUrl: process.env.WEBAPP_URL ? process.env.WEBAPP_URL.trim() : null,
+
   warPollIntervalMs: intEnv('WAR_POLL_INTERVAL_MS', 120000),
 
   warPollIdleMs: intEnv('WAR_POLL_IDLE_MS', 300000),
