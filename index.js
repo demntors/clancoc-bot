@@ -84,8 +84,7 @@ async function checkDb() {
   } catch (err) {
     return {
       ok: false,
-      latencyMs: Date.now() - start,
-      error: String(err.message || err).slice(0, 200),
+      latencyMs: Date.now() -n      error: String(err.message || err).slice(0, 200),
     };
   }
 }
@@ -155,7 +154,6 @@ function startHealthServer(port) {
         res.end(JSON.stringify(body));
       };
 
-      // Telegram Mini App page
       if (
         method === 'GET' &&
         (url === '/miniapp' ||
@@ -165,24 +163,20 @@ function startHealthServer(port) {
         return sendMiniApp(res);
       }
 
-      // Mini App API: dashboard
       if (method === 'GET' && url === '/api/miniapp/dashboard') {
         const auth = authFromRequest(req);
         if (!auth.ok) {
           return json(401, { ok: false, error: auth.error || 'unauthorized' });
         }
         try {
-          const langCode = auth.user?.language_code || 'fa';
-          const lang = String(langCode).toLowerCase().startsWith('en')
-            ? 'en'
-            : 'fa';
-          const data = await buildDashboard({ lang });
+          // Prefer group language (usually fa) over Telegram client language_code
+          const data = await buildDashboard({ lang: null });
           const isOwner =
             auth.user?.id != null &&
             Number(auth.user.id) === Number(config.ownerTelegramId);
           return json(200, {
             ok: true,
-            lang,
+            lang: data.lang || 'fa',
             isOwner,
             user: auth.user
               ? {
@@ -199,7 +193,6 @@ function startHealthServer(port) {
         }
       }
 
-      // Mini App API: toggle group notify (owner only)
       if (method === 'POST' && url === '/api/miniapp/notify/toggle') {
         const auth = authFromRequest(req);
         if (!auth.ok) {
@@ -228,7 +221,6 @@ function startHealthServer(port) {
         }
       }
 
-      // Public minimal health
       if (method === 'GET' && (url === '/' || url === '/health')) {
         const ok = botReady;
         return json(ok ? 200 : 503, {
@@ -240,7 +232,6 @@ function startHealthServer(port) {
         });
       }
 
-      // Detailed health
       if (method === 'GET' && url === '/health/detail') {
         const token = config.healthToken;
         if (!token) {
