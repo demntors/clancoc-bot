@@ -28,6 +28,19 @@ let dbReady = false;
 const MINIAPP_DIR = path.join(__dirname, 'public', 'miniapp');
 const MINIAPP_INDEX = path.join(MINIAPP_DIR, 'index.html');
 
+const MINIAPP_MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+};
+
 function sendMiniApp(res) {
   fs.readFile(MINIAPP_INDEX, (err, data) => {
     if (err) {
@@ -42,7 +55,46 @@ function sendMiniApp(res) {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
       'Content-Security-Policy':
-        "default-src 'self' https://telegram.org https://*.telegram.org; script-src 'self' 'unsafe-inline' https://telegram.org https://*.telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:;",
+        "default-src 'self' https://telegram.org https://*.telegram.org; script-src 'self' https://telegram.org https://*.telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:;",
+    });
+    res.end(data);
+  });
+}
+
+/** Serve files under public/miniapp (css/js/assets). Path-traversal safe. */
+function sendMiniAppAsset(res, requestPath) {
+  const rel = String(requestPath || '').replace(/^\/+/, '');
+  if (!rel || rel.includes('..') || path.isAbsolute(rel)) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('bad request');
+    return;
+  }
+  const base = path.basename(rel);
+  if (!/^[a-zA-Z0-9._-]+$/.test(base)) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('bad request');
+    return;
+  }
+  const full = path.join(MINIAPP_DIR, base);
+  if (!full.startsWith(MINIAPP_DIR + path.sep) && full !== MINIAPP_DIR) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('bad request');
+    return;
+  }
+  const ext = path.extname(base).toLowerCase();
+  const type = MINIAPP_MIME[ext] || 'application/octet-stream';
+  fs.readFile(full, (err, data) => {
+    if (err) {
+      res.writeHead(404, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end('not found');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': type,
+      'Cache-Control': 'no-store',
     });
     res.end(data);
   });
@@ -164,13 +216,20 @@ function startHealthServer(port) {
         return sendMiniApp(res);
       }
 
+      // Static assets: /miniapp/app.css, /miniapp/app.js, ...
+      if (method === 'GET' && url.startsWith('/miniapp/')) {
+        const asset = url.slice('/miniapp/'.length);
+        if (asset && asset !== 'index.html') {
+          return sendMiniAppAsset(res, asset);
+        }
+      }
+
       if (method === 'GET' && url === '/api/miniapp/dashboard') {
         const auth = authFromRequest(req);
         if (!auth.ok) {
           return json(401, { ok: false, error: auth.error || 'unauthorized' });
         }
         try {
-          // Prefer group language (usually fa) over Telegram client language_code
           const data = await buildDashboard({ lang: null });
           const isOwner =
             auth.user?.id != null &&
