@@ -196,14 +196,14 @@
 
     <section class="card" id="notifyCard">
       <div class="card-head">
-        <span class="title">🔔 اعلان‌های گروه</span>
+        <span class="title" id="notifyTitle">🔔 اعلان‌های گروه</span>
         <span class="timer" style="visibility:hidden">—</span>
         <span class="badge-wrap"><span class="badge" id="notifyBadge">—</span></span>
       </div>
       <div class="tabs">
-        <button type="button" class="active" data-scope="war">وار</button>
-        <button type="button" data-scope="cwl">CWL</button>
-        <button type="button" data-scope="capital">کپیتال</button>
+        <button type="button" class="active" data-scope="war" id="tabWar">وار</button>
+        <button type="button" data-scope="cwl" id="tabCwl">لیگ</button>
+        <button type="button" data-scope="capital" id="tabCapital">کپیتال</button>
       </div>
       <div id="notifyBody"></div>
       <p class="muted" id="notifyHint" style="margin-top: 10px"></p>
@@ -222,43 +222,76 @@
 
         var LABELS = {
           fa: {
-            preparation: "آماده‌سازی",
-            battle_start: "شروع نبرد",
-            one_hour_left: "۱ ساعت مانده",
-            war_ended: "پایان وار",
-            attack: "هر حمله",
-            raid_start: "شروع رید",
-            raid_ended: "پایان رید",
-            reminder: "یادآوری",
+            preparation: "آماده‌سازی / پیدا شدن حریف",
+            battle_start: "شروع جنگ",
+            one_hour_left: "۱ ساعت باقی‌مانده",
+            war_ended: "پایان جنگ",
+            attack: "حمله جدید",
+            raid_start: "شروع Raid Weekend",
+            raid_ended: "پایان Raid Weekend",
+            reminder: "یادآوری حمله نزدن‌ها",
+            scope_war: "وار",
+            scope_cwl: "لیگ",
+            scope_capital: "کپیتال",
+            notify_title: "🔔 اعلان‌های گروه",
+            notify_missing: "تنظیمات گروه پیکربندی نشده.",
             noWar: "الان وار فعالی نیست.",
             noRaid: "اطلاعات رید در دسترس نیست.",
             ownerOnly: "تغییر سوییچ فقط برای اونر ربات فعال است.",
             loading: "در حال بارگذاری…",
             outside: "این صفحه را از منوی ربات داخل تلگرام باز کنید.",
             ended: "تمام",
-            startsIn: "شروع",
+            refresh: "بروزرسانی",
+            ourStars: "⭐ ما",
+            theirStars: "⭐ حریف",
+            ourDest: "💥 ما",
+            theirDest: "💥 حریف",
+            attacks: "⚔️ حمله‌ها",
+            ends: "🏁 پایان",
+            loot: "💰 لوت",
+            raidsDone: "🏕 رید کامل",
+            pending: "⏳ نزده‌ها",
+            startEnd: "شروع",
+            endWord: "پایان",
           },
           en: {
-            preparation: "Preparation",
+            preparation: "Preparation / opponent found",
             battle_start: "Battle start",
             one_hour_left: "1 hour left",
             war_ended: "War ended",
-            attack: "Each attack",
-            raid_start: "Raid start",
-            raid_ended: "Raid ended",
-            reminder: "Reminder",
+            attack: "New attack",
+            raid_start: "Raid Weekend start",
+            raid_ended: "Raid Weekend end",
+            reminder: "Missing attacks reminder",
+            scope_war: "War",
+            scope_cwl: "CWL",
+            scope_capital: "Capital",
+            notify_title: "🔔 Group notifications",
+            notify_missing: "Group settings are not configured.",
             noWar: "No active war.",
             noRaid: "No raid data.",
             ownerOnly: "Only the bot owner can toggle these.",
             loading: "Loading…",
             outside: "Open this page from the bot menu inside Telegram.",
             ended: "Done",
-            startsIn: "Starts",
+            refresh: "Refresh",
+            ourStars: "⭐ Us",
+            theirStars: "⭐ Enemy",
+            ourDest: "💥 Us",
+            theirDest: "💥 Enemy",
+            attacks: "⚔️ Attacks",
+            ends: "🏁 Ends",
+            loot: "💰 Loot",
+            raidsDone: "🏕 Raids",
+            pending: "⏳ Pending",
+            startEnd: "Start",
+            endWord: "End",
           },
         };
 
         function t(key) {
-          return (LABELS[state.lang] || LABELS.fa)[key] || key;
+          var pack = LABELS[state.lang] || LABELS.fa;
+          return pack[key] || LABELS.fa[key] || key;
         }
 
         function $(id) {
@@ -293,7 +326,7 @@
           var h = Math.floor((total % 86400) / 3600);
           var m = Math.floor((total % 3600) / 60);
           var s = total % 60;
-          if (d > 0) return d + "د " + pad2(h) + ":" + pad2(m) + ":" + pad2(s);
+          if (d > 0) return d + (state.lang === "en" ? "d " : "د ") + pad2(h) + ":" + pad2(m) + ":" + pad2(s);
           return pad2(h) + ":" + pad2(m) + ":" + pad2(s);
         }
 
@@ -335,6 +368,14 @@
           state.timerId = setInterval(refreshTimers, 1000);
         }
 
+        function applyChromeLang() {
+          $("btnRefresh").textContent = t("refresh");
+          $("notifyTitle").textContent = t("notify_title");
+          $("tabWar").textContent = t("scope_war");
+          $("tabCwl").textContent = t("scope_cwl");
+          $("tabCapital").textContent = t("scope_capital");
+        }
+
         function renderWar(w) {
           var badge = $("warBadge");
           var body = $("warBody");
@@ -355,24 +396,14 @@
             (w.opponentTag || "") +
             "</p>" +
             "<div class='grid'>" +
-            "<div class='stat'>⭐ ما<b>" +
-            w.ourStars +
-            "</b></div>" +
-            "<div class='stat'>⭐ حریف<b>" +
-            w.theirStars +
-            "</b></div>" +
-            "<div class='stat'>💥 ما<b>" +
-            pct(w.ourDestruction) +
-            "</b></div>" +
-            "<div class='stat'>💥 حریف<b>" +
-            pct(w.theirDestruction) +
-            "</b></div>" +
-            "<div class='stat'>⚔️ حمله‌ها<b>" +
+            "<div class='stat'>" + t("ourStars") + "<b>" + w.ourStars + "</b></div>" +
+            "<div class='stat'>" + t("theirStars") + "<b>" + w.theirStars + "</b></div>" +
+            "<div class='stat'>" + t("ourDest") + "<b>" + pct(w.ourDestruction) + "</b></div>" +
+            "<div class='stat'>" + t("theirDest") + "<b>" + pct(w.theirDestruction) + "</b></div>" +
+            "<div class='stat'>" + t("attacks") + "<b>" +
             (w.attacksUsed != null ? w.attacksUsed + " / " + w.attacksMax : "—") +
             "</b></div>" +
-            "<div class='stat'>🏁 پایان<b>" +
-            (w.endLabel || "—") +
-            "</b></div>" +
+            "<div class='stat'>" + t("ends") + "<b>" + (w.endLabel || "—") + "</b></div>" +
             "</div>";
         }
 
@@ -395,22 +426,18 @@
             r.pendingAttacks == null ? "—" : String(r.pendingAttacks);
           body.innerHTML =
             "<div class='grid'>" +
-            "<div class='stat'>💰 لوت<b>" +
-            (r.loot ?? 0) +
-            "</b></div>" +
-            "<div class='stat'>🏕 رید کامل<b>" +
-            (r.raidsCompleted ?? 0) +
-            "</b></div>" +
-            "<div class='stat'>⚔️ حمله‌ها<b>" +
-            (r.totalAttacks ?? 0) +
-            "</b></div>" +
-            "<div class='stat'>⏳ نزده‌ها<b>" +
-            pending +
-            "</b></div>" +
+            "<div class='stat'>" + t("loot") + "<b>" + (r.loot ?? 0) + "</b></div>" +
+            "<div class='stat'>" + t("raidsDone") + "<b>" + (r.raidsCompleted ?? 0) + "</b></div>" +
+            "<div class='stat'>" + t("attacks") + "<b>" + (r.totalAttacks ?? 0) + "</b></div>" +
+            "<div class='stat'>" + t("pending") + "<b>" + pending + "</b></div>" +
             "</div>" +
-            "<p class='muted' style='margin-top:10px'>شروع: " +
+            "<p class='muted' style='margin-top:10px'>" +
+            t("startEnd") +
+            ": " +
             (r.startLabel || "—") +
-            " · پایان: " +
+            " · " +
+            t("endWord") +
+            ": " +
             (r.endLabel || "—") +
             "</p>";
         }
@@ -422,11 +449,11 @@
           var hint = $("notifyHint");
           if (!data || !data.notify) {
             badge.textContent = "—";
-            box.innerHTML = "<p class='muted'>تنظیمات گروه پیکربندی نشده.</p>";
+            box.innerHTML = "<p class='muted'>" + t("notify_missing") + "</p>";
             hint.textContent = "";
             return;
           }
-          badge.textContent = state.scope.toUpperCase();
+          badge.textContent = t("scope_" + state.scope) || state.scope;
           badge.className = "badge on";
           var keys = (data.notifyKeys && data.notifyKeys[state.scope]) || [];
           var block = data.notify[state.scope] || {};
@@ -436,7 +463,7 @@
             html +=
               '<div class="row">' +
               "<span>" +
-              (t(key) || key) +
+              t(key) +
               "</span>" +
               '<label class="switch">' +
               '<input type="checkbox" data-key="' +
@@ -486,8 +513,10 @@
             state.data = json.data;
             state.isOwner = !!json.isOwner;
             state.lang = json.lang || (json.data && json.data.lang) || "fa";
+            if (state.lang !== "en") state.lang = "fa";
             document.documentElement.lang = state.lang;
             document.documentElement.dir = state.lang === "en" ? "ltr" : "rtl";
+            applyChromeLang();
             $("sub").textContent =
               (json.user && json.user.first_name
                 ? json.user.first_name + " · "
