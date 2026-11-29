@@ -19,7 +19,6 @@
         --sec: var(--tg-theme-secondary-bg-color, #111827);
         --line: color-mix(in srgb, var(--text) 12%, transparent);
         --ok: #4ade80;
-        --warn: #fbbf24;
       }
       * { box-sizing: border-box; }
       body {
@@ -37,10 +36,7 @@
         gap: 10px;
         margin-bottom: 12px;
       }
-      h1 {
-        margin: 0;
-        font-size: 1.15rem;
-      }
+      h1 { margin: 0; font-size: 1.15rem; }
       .muted { color: var(--hint); font-size: 0.85rem; }
       .card {
         background: var(--sec);
@@ -49,14 +45,39 @@
         padding: 14px;
         margin-bottom: 12px;
       }
-      .card h2 {
-        margin: 0 0 10px;
-        font-size: 1rem;
-        display: flex;
+      .card-head {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
         align-items: center;
-        justify-content: space-between;
         gap: 8px;
+        margin-bottom: 10px;
       }
+      .card-head .title {
+        font-size: 1rem;
+        font-weight: 700;
+        justify-self: start;
+      }
+      .card-head .timer {
+        justify-self: center;
+        font-variant-numeric: tabular-nums;
+        font-weight: 800;
+        font-size: 0.92rem;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--btn) 22%, transparent);
+        white-space: nowrap;
+        min-width: 5.5rem;
+        text-align: center;
+      }
+      .card-head .timer.urgent {
+        background: color-mix(in srgb, #f97316 28%, transparent);
+      }
+      .card-head .timer.done {
+        background: color-mix(in srgb, var(--hint) 22%, transparent);
+        color: var(--hint);
+        font-weight: 700;
+      }
+      .card-head .badge-wrap { justify-self: end; }
       .badge {
         font-size: 0.75rem;
         padding: 3px 8px;
@@ -124,15 +145,8 @@
         color: var(--btn-text);
         cursor: pointer;
       }
-      .error {
-        color: #f87171;
-        font-size: 0.9rem;
-      }
-      .tabs {
-        display: flex;
-        gap: 6px;
-        margin: 0 0 8px;
-      }
+      .error { color: #f87171; font-size: 0.9rem; }
+      .tabs { display: flex; gap: 6px; margin: 0 0 8px; }
       .tabs button {
         flex: 1;
         border: 1px solid var(--line);
@@ -163,26 +177,29 @@
     <div id="err" class="error hidden"></div>
 
     <section class="card" id="warCard">
-      <h2>
-        <span>⚔️ وار / لیگ</span>
-        <span class="badge" id="warBadge">—</span>
-      </h2>
+      <div class="card-head">
+        <span class="title" id="warTitle">⚔️ وار</span>
+        <span class="timer" id="warTimer">—</span>
+        <span class="badge-wrap"><span class="badge" id="warBadge">—</span></span>
+      </div>
       <div id="warBody" class="muted">—</div>
     </section>
 
     <section class="card" id="raidCard">
-      <h2>
-        <span>🏛 رید کپیتال</span>
-        <span class="badge" id="raidBadge">—</span>
-      </h2>
+      <div class="card-head">
+        <span class="title" id="raidTitle">🏛 رید کپیتال</span>
+        <span class="timer" id="raidTimer">—</span>
+        <span class="badge-wrap"><span class="badge" id="raidBadge">—</span></span>
+      </div>
       <div id="raidBody" class="muted">—</div>
     </section>
 
     <section class="card" id="notifyCard">
-      <h2>
-        <span>🔔 اعلان‌های گروه</span>
-        <span class="badge" id="notifyBadge">—</span>
-      </h2>
+      <div class="card-head">
+        <span class="title">🔔 اعلان‌های گروه</span>
+        <span class="timer" style="visibility:hidden">—</span>
+        <span class="badge-wrap"><span class="badge" id="notifyBadge">—</span></span>
+      </div>
       <div class="tabs">
         <button type="button" class="active" data-scope="war">وار</button>
         <button type="button" data-scope="cwl">CWL</button>
@@ -195,7 +212,13 @@
     <script>
       (function () {
         var tg = window.Telegram && window.Telegram.WebApp;
-        var state = { data: null, scope: "war", isOwner: false, lang: "fa" };
+        var state = {
+          data: null,
+          scope: "war",
+          isOwner: false,
+          lang: "fa",
+          timerId: null,
+        };
 
         var LABELS = {
           fa: {
@@ -212,6 +235,8 @@
             ownerOnly: "تغییر سوییچ فقط برای اونر ربات فعال است.",
             loading: "در حال بارگذاری…",
             outside: "این صفحه را از منوی ربات داخل تلگرام باز کنید.",
+            ended: "تمام",
+            startsIn: "شروع",
           },
           en: {
             preparation: "Preparation",
@@ -227,6 +252,8 @@
             ownerOnly: "Only the bot owner can toggle these.",
             loading: "Loading…",
             outside: "Open this page from the bot menu inside Telegram.",
+            ended: "Done",
+            startsIn: "Starts",
           },
         };
 
@@ -255,23 +282,73 @@
           return x.toFixed(1) + "%";
         }
 
+        function pad2(n) {
+          return String(n).padStart(2, "0");
+        }
+
+        function formatCountdown(ms) {
+          if (ms <= 0) return t("ended");
+          var total = Math.floor(ms / 1000);
+          var d = Math.floor(total / 86400);
+          var h = Math.floor((total % 86400) / 3600);
+          var m = Math.floor((total % 3600) / 60);
+          var s = total % 60;
+          if (d > 0) return d + "د " + pad2(h) + ":" + pad2(m) + ":" + pad2(s);
+          return pad2(h) + ":" + pad2(m) + ":" + pad2(s);
+        }
+
+        function tickTimer(el, targetIso, mode) {
+          if (!el) return;
+          if (!targetIso) {
+            el.textContent = "—";
+            el.className = "timer";
+            return;
+          }
+          var target = new Date(targetIso).getTime();
+          if (!Number.isFinite(target)) {
+            el.textContent = "—";
+            el.className = "timer";
+            return;
+          }
+          var ms = target - Date.now();
+          if (mode === "ended" || ms <= 0) {
+            el.textContent = t("ended");
+            el.className = "timer done";
+            return;
+          }
+          el.textContent = formatCountdown(ms);
+          el.className = ms <= 60 * 60 * 1000 ? "timer urgent" : "timer";
+        }
+
+        function refreshTimers() {
+          var w = state.data && state.data.war;
+          var r = state.data && state.data.raid;
+          if (w) tickTimer($("warTimer"), w.timerTarget, w.timerMode);
+          else tickTimer($("warTimer"), null, null);
+          if (r) tickTimer($("raidTimer"), r.timerTarget, r.timerMode);
+          else tickTimer($("raidTimer"), null, null);
+        }
+
+        function startTimerLoop() {
+          if (state.timerId) clearInterval(state.timerId);
+          refreshTimers();
+          state.timerId = setInterval(refreshTimers, 1000);
+        }
+
         function renderWar(w) {
           var badge = $("warBadge");
           var body = $("warBody");
+          var title = $("warTitle");
+          title.textContent = (w && w.title) || (state.lang === "en" ? "⚔️ War" : "⚔️ وار");
           if (!w || !w.active) {
             badge.textContent = w && w.stateLabel ? w.stateLabel : "—";
             badge.className = "badge";
             body.innerHTML = "<p>" + t("noWar") + "</p>";
             return;
           }
-          badge.textContent = (w.isCwl ? "CWL · " : "") + (w.stateLabel || w.state);
+          badge.textContent = w.stateLabel || w.state;
           badge.className = "badge on";
-          var cwl =
-            w.isCwl && w.cwlDay
-              ? "<p class='muted'>روز " + w.cwlDay + " از " + w.cwlTotalDays + "</p>"
-              : "";
           body.innerHTML =
-            cwl +
             "<p><b>" +
             (w.opponent || "—") +
             "</b> " +
@@ -302,6 +379,10 @@
         function renderRaid(r) {
           var badge = $("raidBadge");
           var body = $("raidBody");
+          var title = $("raidTitle");
+          title.textContent =
+            (r && r.title) ||
+            (state.lang === "en" ? "🏛 Capital Raid" : "🏛 رید کپیتال");
           if (!r || r.state == null) {
             badge.textContent = "—";
             badge.className = "badge";
@@ -311,9 +392,7 @@
           badge.textContent = r.stateLabel || r.state;
           badge.className = r.active ? "badge on" : "badge";
           var pending =
-            r.pendingAttacks == null
-              ? "—"
-              : String(r.pendingAttacks);
+            r.pendingAttacks == null ? "—" : String(r.pendingAttacks);
           body.innerHTML =
             "<div class='grid'>" +
             "<div class='stat'>💰 لوت<b>" +
@@ -371,7 +450,6 @@
           });
           box.innerHTML = html;
           hint.textContent = state.isOwner ? "" : t("ownerOnly");
-
           box.querySelectorAll("input[type=checkbox]").forEach(function (el) {
             el.addEventListener("change", function () {
               toggleNotify(state.scope, el.getAttribute("data-key"));
@@ -407,7 +485,7 @@
             var json = await api("/api/miniapp/dashboard");
             state.data = json.data;
             state.isOwner = !!json.isOwner;
-            state.lang = json.lang || "fa";
+            state.lang = json.lang || (json.data && json.data.lang) || "fa";
             document.documentElement.lang = state.lang;
             document.documentElement.dir = state.lang === "en" ? "ltr" : "rtl";
             $("sub").textContent =
@@ -418,6 +496,7 @@
             renderWar(state.data.war);
             renderRaid(state.data.raid);
             renderNotify();
+            startTimerLoop();
           } catch (e) {
             $("sub").textContent = "خطا";
             setErr(e.message || String(e));
