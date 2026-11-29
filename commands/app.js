@@ -9,34 +9,29 @@ function resolveWebAppUrl() {
   return url.replace(/\/$/, '');
 }
 
-function tr(ctx, key, fallback) {
+function isEn(ctx) {
   try {
-    const v = ctx.t(key);
-    if (!v || v === key || String(v).endsWith(key)) return fallback;
-    return v;
+    return ctx.lang === 'en' || ctx.chatLang === 'en';
   } catch {
-    return fallback;
+    return false;
   }
 }
 
 async function appCommand(ctx) {
+  const en = isEn(ctx);
   const url = resolveWebAppUrl();
 
   if (!url) {
     return ctx.reply(
-      tr(
-        ctx,
-        'app.not_configured',
-        '⚠️ پنل هنوز آماده نیست. کمی بعد دوباره امتحان کنید.'
-      ),
+      en ? '⚠️ Panel is not ready yet.' : '⚠️ پنل هنوز آماده نیست.',
       { parse_mode: 'HTML' }
     );
   }
 
   const openUrl = url.endsWith('/miniapp') ? url : `${url}/miniapp`;
   const isPrivate = ctx.chat?.type === 'private';
-  const openBtn = tr(ctx, 'app.open_btn', 'باز کردن پنل');
-  const prompt = tr(ctx, 'app.prompt', '📱 پنل کلن');
+  const openBtn = en ? 'Open panel' : 'باز کردن پنل';
+  const prompt = en ? '📱 Clan panel' : '📱 پنل کلن';
 
   if (isPrivate) {
     return ctx.reply(prompt, {
@@ -48,7 +43,9 @@ async function appCommand(ctx) {
   const username = ctx.botInfo?.username;
   if (!username) {
     return ctx.reply(
-      tr(ctx, 'app.group_need_private', '📱 برای باز کردن پنل، در چت ربات /app بزنید.'),
+      en
+        ? '📱 Open a private chat with the bot and send /app.'
+        : '📱 در چت ربات /app بزنید.',
       { parse_mode: 'HTML' }
     );
   }
