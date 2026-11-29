@@ -6,175 +6,463 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
     />
-    <title>ClanCoC Mini App Test</title>
+    <title>ClanCoC</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
       :root {
         color-scheme: light dark;
-        --bg: var(--tg-theme-bg-color, #0f172a);
+        --bg: var(--tg-theme-bg-color, #0b1220);
         --text: var(--tg-theme-text-color, #f8fafc);
         --hint: var(--tg-theme-hint-color, #94a3b8);
         --btn: var(--tg-theme-button-color, #3b82f6);
-        --btn-text: var(--tg-theme-button-text-color, #ffffff);
-        --card: color-mix(in srgb, var(--text) 8%, var(--bg));
+        --btn-text: var(--tg-theme-button-text-color, #fff);
+        --sec: var(--tg-theme-secondary-bg-color, #111827);
+        --line: color-mix(in srgb, var(--text) 12%, transparent);
+        --ok: #4ade80;
+        --warn: #fbbf24;
       }
-      * {
-        box-sizing: border-box;
-      }
+      * { box-sizing: border-box; }
       body {
         margin: 0;
         min-height: 100vh;
         font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
         background: var(--bg);
         color: var(--text);
-        padding: 20px 16px 32px;
+        padding: 14px 12px 28px;
       }
-      .card {
-        background: var(--card);
-        border-radius: 16px;
-        padding: 18px 16px;
-        margin-bottom: 14px;
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
       }
       h1 {
-        margin: 0 0 8px;
-        font-size: 1.25rem;
+        margin: 0;
+        font-size: 1.15rem;
       }
-      p {
-        margin: 0 0 8px;
-        line-height: 1.6;
+      .muted { color: var(--hint); font-size: 0.85rem; }
+      .card {
+        background: var(--sec);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 14px;
+        margin-bottom: 12px;
       }
-      .muted {
-        color: var(--hint);
-        font-size: 0.9rem;
+      .card h2 {
+        margin: 0 0 10px;
+        font-size: 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
       }
-      code,
-      pre {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 0.78rem;
-        direction: ltr;
-        text-align: left;
-        white-space: pre-wrap;
-        word-break: break-all;
+      .badge {
+        font-size: 0.75rem;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--btn) 25%, transparent);
+        color: var(--text);
+        font-weight: 700;
       }
-      pre {
-        margin: 10px 0 0;
-        padding: 12px;
+      .badge.on { background: color-mix(in srgb, var(--ok) 25%, transparent); color: var(--ok); }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .stat {
+        background: color-mix(in srgb, var(--text) 6%, transparent);
         border-radius: 12px;
-        background: rgba(0, 0, 0, 0.25);
-        max-height: 220px;
-        overflow: auto;
+        padding: 10px;
       }
-      .ok {
-        color: #4ade80;
-        font-weight: 700;
+      .stat b { display: block; font-size: 1.05rem; margin-top: 2px; }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line);
       }
-      .bad {
-        color: #f87171;
-        font-weight: 700;
+      .row:last-child { border-bottom: 0; }
+      .switch {
+        position: relative;
+        width: 46px;
+        height: 28px;
+        flex: 0 0 auto;
       }
-      button {
-        width: 100%;
+      .switch input { opacity: 0; width: 0; height: 0; }
+      .slider {
+        position: absolute;
+        inset: 0;
+        background: color-mix(in srgb, var(--text) 18%, transparent);
+        border-radius: 999px;
+        cursor: pointer;
+        transition: 0.15s;
+      }
+      .slider:before {
+        content: "";
+        position: absolute;
+        width: 22px;
+        height: 22px;
+        left: 3px;
+        top: 3px;
+        background: #fff;
+        border-radius: 50%;
+        transition: 0.15s;
+      }
+      .switch input:checked + .slider { background: var(--btn); }
+      .switch input:checked + .slider:before { transform: translateX(18px); }
+      .switch input:disabled + .slider { opacity: 0.45; cursor: not-allowed; }
+      button.refresh {
         border: 0;
         border-radius: 12px;
-        padding: 14px 16px;
-        font-size: 1rem;
+        padding: 10px 12px;
         font-weight: 700;
         background: var(--btn);
         color: var(--btn-text);
         cursor: pointer;
       }
-      button + button {
-        margin-top: 10px;
+      .error {
+        color: #f87171;
+        font-size: 0.9rem;
       }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin: 0 0 8px;
+      }
+      .tabs button {
+        flex: 1;
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--text);
+        border-radius: 10px;
+        padding: 8px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .tabs button.active {
+        background: var(--btn);
+        color: var(--btn-text);
+        border-color: transparent;
+      }
+      .hidden { display: none; }
     </style>
   </head>
   <body>
-    <div class="card">
-      <h1>تست مینی‌اپ ClanCoC</h1>
-      <p class="muted">
-        اگر این صفحه داخل تلگرام باز شود و وضعیت سبز باشد، Botkeep می‌تواند Mini
-        App سرو کند.
-      </p>
-      <p id="status">در حال بررسی…</p>
-    </div>
+    <header>
+      <div>
+        <h1>ClanCoC</h1>
+        <div class="muted" id="sub">در حال بارگذاری…</div>
+      </div>
+      <button class="refresh" id="btnRefresh" type="button">بروزرسانی</button>
+    </header>
 
-    <div class="card">
-      <p><b>کاربر تلگرام</b></p>
-      <p id="user" class="muted">—</p>
-      <p class="muted" style="margin-top: 10px"><b>پلتفرم / نسخه</b></p>
-      <p id="meta" class="muted">—</p>
-    </div>
+    <div id="err" class="error hidden"></div>
 
-    <div class="card">
-      <p><b>initData (خام)</b></p>
-      <pre id="init">—</pre>
-    </div>
+    <section class="card" id="warCard">
+      <h2>
+        <span>⚔️ وار / لیگ</span>
+        <span class="badge" id="warBadge">—</span>
+      </h2>
+      <div id="warBody" class="muted">—</div>
+    </section>
 
-    <button id="btnMain" type="button">بستن مینی‌اپ</button>
-    <button id="btnHaptic" type="button">تست لرزش</button>
+    <section class="card" id="raidCard">
+      <h2>
+        <span>🏛 رید کپیتال</span>
+        <span class="badge" id="raidBadge">—</span>
+      </h2>
+      <div id="raidBody" class="muted">—</div>
+    </section>
+
+    <section class="card" id="notifyCard">
+      <h2>
+        <span>🔔 اعلان‌های گروه</span>
+        <span class="badge" id="notifyBadge">—</span>
+      </h2>
+      <div class="tabs">
+        <button type="button" class="active" data-scope="war">وار</button>
+        <button type="button" data-scope="cwl">CWL</button>
+        <button type="button" data-scope="capital">کپیتال</button>
+      </div>
+      <div id="notifyBody"></div>
+      <p class="muted" id="notifyHint" style="margin-top: 10px"></p>
+    </section>
 
     <script>
       (function () {
         var tg = window.Telegram && window.Telegram.WebApp;
-        var statusEl = document.getElementById("status");
-        var userEl = document.getElementById("user");
-        var metaEl = document.getElementById("meta");
-        var initEl = document.getElementById("init");
+        var state = { data: null, scope: "war", isOwner: false, lang: "fa" };
+
+        var LABELS = {
+          fa: {
+            preparation: "آماده‌سازی",
+            battle_start: "شروع نبرد",
+            one_hour_left: "۱ ساعت مانده",
+            war_ended: "پایان وار",
+            attack: "هر حمله",
+            raid_start: "شروع رید",
+            raid_ended: "پایان رید",
+            reminder: "یادآوری",
+            noWar: "الان وار فعالی نیست.",
+            noRaid: "اطلاعات رید در دسترس نیست.",
+            ownerOnly: "تغییر سوییچ فقط برای اونر ربات فعال است.",
+            loading: "در حال بارگذاری…",
+            outside: "این صفحه را از منوی ربات داخل تلگرام باز کنید.",
+          },
+          en: {
+            preparation: "Preparation",
+            battle_start: "Battle start",
+            one_hour_left: "1 hour left",
+            war_ended: "War ended",
+            attack: "Each attack",
+            raid_start: "Raid start",
+            raid_ended: "Raid ended",
+            reminder: "Reminder",
+            noWar: "No active war.",
+            noRaid: "No raid data.",
+            ownerOnly: "Only the bot owner can toggle these.",
+            loading: "Loading…",
+            outside: "Open this page from the bot menu inside Telegram.",
+          },
+        };
+
+        function t(key) {
+          return (LABELS[state.lang] || LABELS.fa)[key] || key;
+        }
+
+        function $(id) {
+          return document.getElementById(id);
+        }
+
+        function setErr(msg) {
+          var el = $("err");
+          if (!msg) {
+            el.classList.add("hidden");
+            el.textContent = "";
+            return;
+          }
+          el.classList.remove("hidden");
+          el.textContent = msg;
+        }
+
+        function pct(n) {
+          var x = Number(n);
+          if (!Number.isFinite(x)) return "—";
+          return x.toFixed(1) + "%";
+        }
+
+        function renderWar(w) {
+          var badge = $("warBadge");
+          var body = $("warBody");
+          if (!w || !w.active) {
+            badge.textContent = w && w.stateLabel ? w.stateLabel : "—";
+            badge.className = "badge";
+            body.innerHTML = "<p>" + t("noWar") + "</p>";
+            return;
+          }
+          badge.textContent = (w.isCwl ? "CWL · " : "") + (w.stateLabel || w.state);
+          badge.className = "badge on";
+          var cwl =
+            w.isCwl && w.cwlDay
+              ? "<p class='muted'>روز " + w.cwlDay + " از " + w.cwlTotalDays + "</p>"
+              : "";
+          body.innerHTML =
+            cwl +
+            "<p><b>" +
+            (w.opponent || "—") +
+            "</b> " +
+            (w.opponentTag || "") +
+            "</p>" +
+            "<div class='grid'>" +
+            "<div class='stat'>⭐ ما<b>" +
+            w.ourStars +
+            "</b></div>" +
+            "<div class='stat'>⭐ حریف<b>" +
+            w.theirStars +
+            "</b></div>" +
+            "<div class='stat'>💥 ما<b>" +
+            pct(w.ourDestruction) +
+            "</b></div>" +
+            "<div class='stat'>💥 حریف<b>" +
+            pct(w.theirDestruction) +
+            "</b></div>" +
+            "<div class='stat'>⚔️ حمله‌ها<b>" +
+            (w.attacksUsed != null ? w.attacksUsed + " / " + w.attacksMax : "—") +
+            "</b></div>" +
+            "<div class='stat'>🏁 پایان<b>" +
+            (w.endLabel || "—") +
+            "</b></div>" +
+            "</div>";
+        }
+
+        function renderRaid(r) {
+          var badge = $("raidBadge");
+          var body = $("raidBody");
+          if (!r || r.state == null) {
+            badge.textContent = "—";
+            badge.className = "badge";
+            body.innerHTML = "<p>" + t("noRaid") + "</p>";
+            return;
+          }
+          badge.textContent = r.stateLabel || r.state;
+          badge.className = r.active ? "badge on" : "badge";
+          var pending =
+            r.pendingAttacks == null
+              ? "—"
+              : String(r.pendingAttacks);
+          body.innerHTML =
+            "<div class='grid'>" +
+            "<div class='stat'>💰 لوت<b>" +
+            (r.loot ?? 0) +
+            "</b></div>" +
+            "<div class='stat'>🏕 رید کامل<b>" +
+            (r.raidsCompleted ?? 0) +
+            "</b></div>" +
+            "<div class='stat'>⚔️ حمله‌ها<b>" +
+            (r.totalAttacks ?? 0) +
+            "</b></div>" +
+            "<div class='stat'>⏳ نزده‌ها<b>" +
+            pending +
+            "</b></div>" +
+            "</div>" +
+            "<p class='muted' style='margin-top:10px'>شروع: " +
+            (r.startLabel || "—") +
+            " · پایان: " +
+            (r.endLabel || "—") +
+            "</p>";
+        }
+
+        function renderNotify() {
+          var data = state.data;
+          var box = $("notifyBody");
+          var badge = $("notifyBadge");
+          var hint = $("notifyHint");
+          if (!data || !data.notify) {
+            badge.textContent = "—";
+            box.innerHTML = "<p class='muted'>تنظیمات گروه پیکربندی نشده.</p>";
+            hint.textContent = "";
+            return;
+          }
+          badge.textContent = state.scope.toUpperCase();
+          badge.className = "badge on";
+          var keys = (data.notifyKeys && data.notifyKeys[state.scope]) || [];
+          var block = data.notify[state.scope] || {};
+          var html = "";
+          keys.forEach(function (key) {
+            var on = !!block[key];
+            html +=
+              '<div class="row">' +
+              "<span>" +
+              (t(key) || key) +
+              "</span>" +
+              '<label class="switch">' +
+              '<input type="checkbox" data-key="' +
+              key +
+              '" ' +
+              (on ? "checked " : "") +
+              (state.isOwner ? "" : "disabled ") +
+              "/>" +
+              '<span class="slider"></span>' +
+              "</label></div>";
+          });
+          box.innerHTML = html;
+          hint.textContent = state.isOwner ? "" : t("ownerOnly");
+
+          box.querySelectorAll("input[type=checkbox]").forEach(function (el) {
+            el.addEventListener("change", function () {
+              toggleNotify(state.scope, el.getAttribute("data-key"));
+            });
+          });
+        }
+
+        async function api(path, options) {
+          options = options || {};
+          var headers = options.headers || {};
+          headers["X-Telegram-Init-Data"] = tg.initData || "";
+          if (options.body) headers["Content-Type"] = "application/json";
+          var res = await fetch(path, {
+            method: options.method || "GET",
+            headers: headers,
+            body: options.body ? JSON.stringify(options.body) : undefined,
+          });
+          var json = await res.json().catch(function () {
+            return {};
+          });
+          if (!res.ok || json.ok === false) {
+            var err = new Error(json.error || "request_failed");
+            err.code = json.error;
+            throw err;
+          }
+          return json;
+        }
+
+        async function load() {
+          setErr("");
+          $("sub").textContent = t("loading");
+          try {
+            var json = await api("/api/miniapp/dashboard");
+            state.data = json.data;
+            state.isOwner = !!json.isOwner;
+            state.lang = json.lang || "fa";
+            document.documentElement.lang = state.lang;
+            document.documentElement.dir = state.lang === "en" ? "ltr" : "rtl";
+            $("sub").textContent =
+              (json.user && json.user.first_name
+                ? json.user.first_name + " · "
+                : "") +
+              (state.data.clanTag || "");
+            renderWar(state.data.war);
+            renderRaid(state.data.raid);
+            renderNotify();
+          } catch (e) {
+            $("sub").textContent = "خطا";
+            setErr(e.message || String(e));
+          }
+        }
+
+        async function toggleNotify(scope, key) {
+          try {
+            var json = await api("/api/miniapp/notify/toggle", {
+              method: "POST",
+              body: { scope: scope, key: key },
+            });
+            if (state.data) state.data.notify = json.notify;
+            renderNotify();
+            try {
+              tg.HapticFeedback.selectionChanged();
+            } catch (_) {}
+          } catch (e) {
+            setErr(e.message || String(e));
+            load();
+          }
+        }
 
         if (!tg) {
-          statusEl.innerHTML =
-            '<span class="bad">خارج از تلگرام</span> — اسکریپت WebApp پیدا نشد.';
+          $("sub").textContent = t("outside");
+          setErr(t("outside"));
           return;
         }
 
         tg.ready();
         tg.expand();
 
-        var hasUser = !!(tg.initDataUnsafe && tg.initDataUnsafe.user);
-        statusEl.innerHTML = hasUser
-          ? '<span class="ok">OK</span> — Mini App داخل تلگرام لود شد.'
-          : '<span class="bad">هشدار</span> — WebApp هست ولی user خالی است (لینک مستقیم مرورگر؟).';
-
-        if (hasUser) {
-          var u = tg.initDataUnsafe.user;
-          userEl.textContent =
-            (u.first_name || "") +
-            (u.last_name ? " " + u.last_name : "") +
-            (u.username ? " (@" + u.username + ")" : "") +
-            " | id=" +
-            u.id;
-        } else {
-          userEl.textContent = "کاربری دریافت نشد";
-        }
-
-        metaEl.textContent =
-          "platform=" +
-          (tg.platform || "?") +
-          " | version=" +
-          (tg.version || "?") +
-          " | colorScheme=" +
-          (tg.colorScheme || "?");
-
-        initEl.textContent = tg.initData || "(خالی)";
-
-        document.getElementById("btnMain").onclick = function () {
-          tg.close();
-        };
-        document.getElementById("btnHaptic").onclick = function () {
-          try {
-            tg.HapticFeedback.impactOccurred("medium");
-          } catch (e) {
-            alert("Haptic در این کلاینت پشتیبانی نمی‌شود");
-          }
-        };
-
-        if (tg.MainButton) {
-          tg.MainButton.setText("بستن");
-          tg.MainButton.show();
-          tg.MainButton.onClick(function () {
-            tg.close();
+        document.querySelectorAll(".tabs button").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            document.querySelectorAll(".tabs button").forEach(function (b) {
+              b.classList.remove("active");
+            });
+            btn.classList.add("active");
+            state.scope = btn.getAttribute("data-scope");
+            renderNotify();
           });
-        }
+        });
+
+        $("btnRefresh").addEventListener("click", load);
+        load();
       })();
     </script>
   </body>
