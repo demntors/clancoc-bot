@@ -9,6 +9,7 @@ const { isEnabled } = require('../services/maintenanceService');
 
 const startCommand = require('../commands/start');
 const helpCommand = require('../commands/help');
+const appCommand = require('../commands/app');
 const linkCommand = require('../commands/link');
 const {
   linkTokenMessage,
@@ -65,6 +66,8 @@ function createBot() {
 
   bot.start(startCommand);
   bot.help(helpCommand);
+  bot.command('app', appCommand);
+  bot.command('panel', appCommand);
 
   bot.command('setting', settingCommand);
   bot.command('settings', settingCommand);
