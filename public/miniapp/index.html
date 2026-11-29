@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <title>ClanCoC Mini App Test</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: var(--tg-theme-bg-color, #0f172a);
+        --text: var(--tg-theme-text-color, #f8fafc);
+        --hint: var(--tg-theme-hint-color, #94a3b8);
+        --btn: var(--tg-theme-button-color, #3b82f6);
+        --btn-text: var(--tg-theme-button-text-color, #ffffff);
+        --card: color-mix(in srgb, var(--text) 8%, var(--bg));
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        padding: 20px 16px 32px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 16px;
+        padding: 18px 16px;
+        margin-bottom: 14px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.25rem;
+      }
+      p {
+        margin: 0 0 8px;
+        line-height: 1.6;
+      }
+      .muted {
+        color: var(--hint);
+        font-size: 0.9rem;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.78rem;
+        direction: ltr;
+        text-align: left;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      pre {
+        margin: 10px 0 0;
+        padding: 12px;
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.25);
+        max-height: 220px;
+        overflow: auto;
+      }
+      .ok {
+        color: #4ade80;
+        font-weight: 700;
+      }
+      .bad {
+        color: #f87171;
+        font-weight: 700;
+      }
+      button {
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        padding: 14px 16px;
+        font-size: 1rem;
+        font-weight: 700;
+        background: var(--btn);
+        color: var(--btn-text);
+        cursor: pointer;
+      }
+      button + button {
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>تست مینی‌اپ ClanCoC</h1>
+      <p class="muted">
+        اگر این صفحه داخل تلگرام باز شود و وضعیت سبز باشد، Botkeep می‌تواند Mini
+        App سرو کند.
+      </p>
+      <p id="status">در حال بررسی…</p>
+    </div>
+
+    <div class="card">
+      <p><b>کاربر تلگرام</b></p>
+      <p id="user" class="muted">—</p>
+      <p class="muted" style="margin-top: 10px"><b>پلتفرم / نسخه</b></p>
+      <p id="meta" class="muted">—</p>
+    </div>
+
+    <div class="card">
+      <p><b>initData (خام)</b></p>
+      <pre id="init">—</pre>
+    </div>
+
+    <button id="btnMain" type="button">بستن مینی‌اپ</button>
+    <button id="btnHaptic" type="button">تست لرزش</button>
+
+    <script>
+      (function () {
+        var tg = window.Telegram && window.Telegram.WebApp;
+        var statusEl = document.getElementById("status");
+        var userEl = document.getElementById("user");
+        var metaEl = document.getElementById("meta");
+        var initEl = document.getElementById("init");
+
+        if (!tg) {
+          statusEl.innerHTML =
+            '<span class="bad">خارج از تلگرام</span> — اسکریپت WebApp پیدا نشد.';
+          return;
+        }
+
+        tg.ready();
+        tg.expand();
+
+        var hasUser = !!(tg.initDataUnsafe && tg.initDataUnsafe.user);
+        statusEl.innerHTML = hasUser
+          ? '<span class="ok">OK</span> — Mini App داخل تلگرام لود شد.'
+          : '<span class="bad">هشدار</span> — WebApp هست ولی user خالی است (لینک مستقیم مرورگر؟).';
+
+        if (hasUser) {
+          var u = tg.initDataUnsafe.user;
+          userEl.textContent =
+            (u.first_name || "") +
+            (u.last_name ? " " + u.last_name : "") +
+            (u.username ? " (@" + u.username + ")" : "") +
+            " | id=" +
+            u.id;
+        } else {
+          userEl.textContent = "کاربری دریافت نشد";
+        }
+
+        metaEl.textContent =
+          "platform=" +
+          (tg.platform || "?") +
+          " | version=" +
+          (tg.version || "?") +
+          " | colorScheme=" +
+          (tg.colorScheme || "?");
+
+        initEl.textContent = tg.initData || "(خالی)";
+
+        document.getElementById("btnMain").onclick = function () {
+          tg.close();
+        };
+        document.getElementById("btnHaptic").onclick = function () {
+          try {
+            tg.HapticFeedback.impactOccurred("medium");
+          } catch (e) {
+            alert("Haptic در این کلاینت پشتیبانی نمی‌شود");
+          }
+        };
+
+        if (tg.MainButton) {
+          tg.MainButton.setText("بستن");
+          tg.MainButton.show();
+          tg.MainButton.onClick(function () {
+            tg.close();
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
