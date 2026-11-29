@@ -41,12 +41,19 @@ const { isNotifyEnabled } = require('./settingsService');
 
 let lastLoggedWarState = null;
 let monitorTimer = null;
+let transitionTimer = null;
 let monitorStopped = false;
+let checkInFlight = false;
 let lastActiveWar = null;
 let lastMetricsLogAt = 0;
+let lastArmedStartMs = null;
 
 const CWL_END_NOTIFY_WINDOW_MS = 8 * 60 * 60 * 1000;
 const METRICS_LOG_EVERY_MS = 15 * 60 * 1000;
+/** Poll faster for this long before battle start (was 20m — too short if a cycle lags). */
+const PREP_NEAR_WINDOW_MS = 45 * 60 * 1000;
+/** Inside this window use minimum poll interval. */
+const PREP_ULTRA_NEAR_MS = 5 * 60 * 1000;
 
 function isRecentlyEnded(war, windowMs = CWL_END_NOTIFY_WINDOW_MS) {
   const end = parseClashTime(war?.endTime);
@@ -67,6 +74,7 @@ function computeNextInterval(war) {
   const idle = config.warPollIdleMs || 300000;
   const active = config.warPollActiveMs || config.warPollIntervalMs || 120000;
   const near = config.warPollNearMs || 30000;
+  const minPoll = config.warPollMinMs || 20000;
 
   if (!war || !war.state || war.state === 'notInWar') {
     return { ms: clampPollMs(idle), reason: 'idle_not_in_war' };
@@ -80,9 +88,12 @@ function computeNextInterval(war) {
     if (start) {
       const msToStart = start.getTime() - now;
       if (msToStart <= 0) {
-        return { ms: clampPollMs(near), reason: 'prep_should_have_started' };
+        return { ms: clampPollMs(minPoll), reason: 'prep_should_have_started' };
       }
-      if (msToStart <= 20 * 60 * 1000) {
+      if (msToStart <= PREP_ULTRA_NEAR_MS) {
+        return { ms: clampPollMs(minPoll), reason: 'prep_ultra_near_start' };
+      }
+      if (msToStart <= PREP_NEAR_WINDOW_MS) {
         return { ms: clampPollMs(near), reason: 'prep_near_start' };
       }
     }
@@ -114,6 +125,40 @@ function computeNextInterval(war) {
   }
 
   return { ms: clampPollMs(active), reason: 'default_active' };
+}
+
+/**
+ * Arm a one-shot wake so we do not miss battle_start between poll ticks.
+ * Fires a few seconds after expected startTime.
+ */
+function armBattleStartTimer(bot, war) {
+  if (transitionTimer) {
+    clearTimeout(transitionTimer);
+    transitionTimer = null;
+  }
+  if (!war || war.state !== 'preparation') return;
+
+  const start = parseClashTime(war.startTime);
+  if (!start) return;
+
+  const startMs = start.getTime();
+  if (lastArmedStartMs === startMs && transitionTimer) return;
+  lastArmedStartMs = startMs;
+
+  // Wake ~3s after official start to let Clash API flip to inWar
+  const delay = startMs - Date.now() + 3000;
+  if (delay <= 0 || delay > 12 * 60 * 60 * 1000) return;
+
+  transitionTimer = setTimeout(() => {
+    transitionTimer = null;
+    if (monitorStopped) return;
+    console.log('[WarMonitor] Battle-start timer fired — forcing poll');
+    scheduleNext(bot, 0);
+  }, delay);
+
+  console.log(
+    `[WarMonitor] Armed battle-start timer in ${Math.round(delay / 1000)}s`
+  );
 }
 
 async function maybeNotifyAttacks(bot, war, last, isCwl) {
@@ -419,6 +464,10 @@ async function checkCwl(bot, stateRef) {
 }
 
 async function checkWarStatus(bot) {
+  if (checkInFlight) {
+    return { war: lastActiveWar, interval: { ms: 5000, reason: 'overlap_skip' } };
+  }
+  checkInFlight = true;
   markPollStart();
   resetQueryCount();
   try {
@@ -431,6 +480,15 @@ async function checkWarStatus(bot) {
     const active =
       cwlWar && cwlWar.state && cwlWar.state !== 'notInWar' ? cwlWar : war;
     lastActiveWar = active;
+
+    // Prefer regular war for battle-start arming when both exist
+    const armSource =
+      war && war.state === 'preparation'
+        ? war
+        : cwlWar && cwlWar.state === 'preparation'
+          ? cwlWar
+          : null;
+    if (armSource) armBattleStartTimer(bot, armSource);
 
     const state = active?.state || 'unknown';
     const opp =
@@ -490,6 +548,8 @@ async function checkWarStatus(bot) {
     };
     markNextPoll(interval.ms, interval.reason);
     return { war: lastActiveWar, interval };
+  } finally {
+    checkInFlight = false;
   }
 }
 
@@ -514,6 +574,8 @@ function stopWarMonitor() {
   monitorStopped = true;
   if (monitorTimer) clearTimeout(monitorTimer);
   monitorTimer = null;
+  if (transitionTimer) clearTimeout(transitionTimer);
+  transitionTimer = null;
   stopStatsMaintenance();
 }
 
