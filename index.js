@@ -1,4 +1,6 @@
 const http = require('http');
+const fs = require('fs');
+const path = require('path');
 const config = require('./config');
 const { createBot } = require('./bot');
 const { migrate } = require('./database/migrate');
@@ -17,6 +19,30 @@ const bootAt = Date.now();
 let botReady = false;
 /** true when DB is reachable after boot attempts */
 let dbReady = false;
+
+const MINIAPP_DIR = path.join(__dirname, 'public', 'miniapp');
+const MINIAPP_INDEX = path.join(MINIAPP_DIR, 'index.html');
+
+function sendMiniApp(res) {
+  fs.readFile(MINIAPP_INDEX, (err, data) => {
+    if (err) {
+      res.writeHead(404, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end('miniapp not found');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      // Telegram Mini Apps load in iframe-like webview
+      'Content-Security-Policy':
+        "default-src 'self' https://telegram.org https://*.telegram.org; script-src 'self' 'unsafe-inline' https://telegram.org https://*.telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:;",
+    });
+    res.end(data);
+  });
+}
 
 async function checkDb() {
   const start = Date.now();
@@ -99,6 +125,14 @@ function startHealthServer(port) {
         res.end(JSON.stringify(body));
       };
 
+      // Telegram Mini App test page (static)
+      if (
+        method === 'GET' &&
+        (url === '/miniapp' || url === '/miniapp/' || url === '/miniapp/index.html')
+      ) {
+        return sendMiniApp(res);
+      }
+
       // Public minimal health — ready once Telegram launch callback has fired
       if (method === 'GET' && (url === '/' || url === '/health')) {
         const ok = botReady;
@@ -143,6 +177,7 @@ function startHealthServer(port) {
 
   server.listen(port, '0.0.0.0', () => {
     console.log(`[OK] Health server listening on port ${port}`);
+    console.log('[OK] Mini App test path: /miniapp');
   });
 
   return server;
