@@ -41,6 +41,276 @@ const MINIAPP_MIME = {
   '.ico': 'image/x-icon',
 };
 
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"');
+}
+
+function formatUptime(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (d > 0) return `${d}د ${h}س ${m}د`;
+  if (h > 0) return `${h}س ${m}د ${r}ث`;
+  if (m > 0) return `${m}د ${r}ث`;
+  return `${r}ث`;
+}
+
+function pill(ok, yesLabel, noLabel) {
+  const cls = ok ? 'ok' : 'bad';
+  const label = ok ? yesLabel : noLabel;
+  return `<span class="pill ${cls}">${escapeHtml(label)}</span>`;
+}
+
+function buildStatusPageHtml() {
+  const mon = getMonitorStats();
+  const maint = maintenance.getState();
+  const uptimeSec = Math.floor((Date.now() - bootAt) / 1000);
+  const online = Boolean(botReady);
+  const maintOn = Boolean(maint.enabled);
+  const clan = config.clanTag ? `#${config.clanTag}` : '—';
+  const lastState = mon.lastState || '—';
+  const lastOpponent = mon.lastOpponent || '—';
+  const pollCount = mon.pollCount ?? 0;
+  const errorCount = mon.errorCount ?? 0;
+  const warLine = mon.isCwl
+    ? `لیگ · روز ${mon.cwlDay || '?'}/${mon.cwlTotalDays || '?'}`
+    : 'وار معمولی';
+  const now = new Date().toLocaleString('fa-IR', {
+    timeZone: 'Asia/Tehran',
+    hour12: false,
+  });
+
+  return `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ClanCoC Bot · Status</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --card: #111827;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --line: rgba(148,163,184,.16);
+      --ok: #22c55e;
+      --bad: #f87171;
+      --warn: #fbbf24;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(59,130,246,.22), transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, rgba(34,197,94,.12), transparent 50%),
+        var(--bg);
+      color: var(--text);
+      padding: 28px 16px 40px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .hero {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+    .sub { color: var(--muted); font-size: .95rem; }
+    .status-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--line);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .status-dot i {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--bad);
+      box-shadow: 0 0 0 4px rgba(248,113,113,.15);
+    }
+    .status-dot.online i {
+      background: var(--ok);
+      box-shadow: 0 0 0 4px rgba(34,197,94,.18);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero { flex-direction: column; }
+    }
+    .card {
+      background: color-mix(in srgb, var(--card) 92%, black);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      backdrop-filter: blur(8px);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: .95rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .row:first-of-type { padding-top: 0; }
+    .label { color: var(--muted); font-size: .92rem; }
+    .value { font-weight: 700; text-align: left; direction: ltr; }
+    .value.fa { direction: rtl; text-align: right; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: .82rem;
+      font-weight: 800;
+    }
+    .pill.ok { background: rgba(34,197,94,.16); color: #86efac; }
+    .pill.bad { background: rgba(248,113,113,.16); color: #fca5a5; }
+    .pill.warn { background: rgba(251,191,36,.16); color: #fde68a; }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    a.btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: #fff;
+      background: var(--accent);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+    a.btn.ghost {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--text);
+    }
+    footer {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: .82rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1>ClanCoC Bot</h1>
+        <div class="sub">مدیریت وار و لیگ کلن · ${escapeHtml(clan)}</div>
+      </div>
+      <div class="status-dot ${online ? 'online' : ''}">
+        <i></i>
+        ${online ? 'آنلاین' : 'آفلاین / در حال راه‌اندازی'}
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>وضعیت سرویس</h2>
+        <div class="row">
+          <span class="label">ربات تلگرام</span>
+          ${pill(botReady, 'آماده', 'قطع')}
+        </div>
+        <div class="row">
+          <span class="label">دیتابیس</span>
+          ${pill(dbReady, 'متصل', 'قطع')}
+        </div>
+        <div class="row">
+          <span class="label">تعمیرات</span>
+          ${
+            maintOn
+              ? '<span class="pill warn">فعال</span>'
+              : '<span class="pill ok">خاموش</span>'
+          }
+        </div>
+        <div class="row">
+          <span class="label">آپ‌تایم</span>
+          <span class="value fa">${escapeHtml(formatUptime(uptimeSec))}</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>مانیتور وار</h2>
+        <div class="row">
+          <span class="label">نوع</span>
+          <span class="value fa">${escapeHtml(warLine)}</span>
+        </div>
+        <div class="row">
+          <span class="label">وضعیت</span>
+          <span class="value">${escapeHtml(String(lastState))}</span>
+        </div>
+        <div class="row">
+          <span class="label">حریف</span>
+          <span class="value fa">${escapeHtml(String(lastOpponent))}</span>
+        </div>
+        <div class="row">
+          <span class="label">پول / خطا</span>
+          <span class="value">${pollCount} / ${errorCount}</span>
+        </div>
+      </section>
+    </div>
+
+    ${
+      maintOn
+        ? `<section class="card" style="margin-top:12px">
+        <h2>حالت تعمیرات</h2>
+        <div class="row"><span class="label">دلیل</span>
+          <span class="value fa">${escapeHtml(maint.reason || '—')}</span></div>
+        <div class="row"><span class="label">پایان</span>
+          <span class="value">${escapeHtml(maint.endsAt || '—')}</span></div>
+      </section>`
+        : ''
+    }
+
+    <div class="links">
+      <a class="btn" href="/miniapp">باز کردن مینی‌اپ</a>
+      <a class="btn ghost" href="/health">JSON سلامت</a>
+    </div>
+
+    <footer>
+      به‌روز‌رسانی: ${escapeHtml(now)} (تهران)
+      · <a href="/health" style="color:inherit">/health</a>
+    </footer>
+  </div>
+</body>
+</html>`;
+}
+
 function sendMiniApp(res) {
   fs.readFile(MINIAPP_INDEX, (err, data) => {
     if (err) {
@@ -216,7 +486,6 @@ function startHealthServer(port) {
         return sendMiniApp(res);
       }
 
-      // Static assets: /miniapp/app.css, /miniapp/app.js, ...
       if (method === 'GET' && url.startsWith('/miniapp/')) {
         const asset = url.slice('/miniapp/'.length);
         if (asset && asset !== 'index.html') {
@@ -281,7 +550,19 @@ function startHealthServer(port) {
         }
       }
 
-      if (method === 'GET' && (url === '/' || url === '/health')) {
+      // Pretty landing / status page
+      if (method === 'GET' && url === '/') {
+        const html = buildStatusPageHtml();
+        res.writeHead(botReady ? 200 : 503, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(html);
+        return;
+      }
+
+      // Machine-readable health (monitors / uptime checks)
+      if (method === 'GET' && url === '/health') {
         const ok = botReady;
         return json(ok ? 200 : 503, {
           ok,
@@ -323,7 +604,7 @@ function startHealthServer(port) {
 
   server.listen(port, '0.0.0.0', () => {
     console.log(`[OK] Health server listening on port ${port}`);
-    console.log('[OK] Mini App: /miniapp  API: /api/miniapp/dashboard');
+    console.log('[OK] Status page: /   Mini App: /miniapp   Health JSON: /health');
   });
 
   return server;
