@@ -1,0 +1,193 @@
+:root {
+  color-scheme: light dark;
+  --bg: var(--tg-theme-bg-color, #0b1220);
+  --text: var(--tg-theme-text-color, #f8fafc);
+  --hint: var(--tg-theme-hint-color, #94a3b8);
+  --btn: var(--tg-theme-button-color, #3b82f6);
+  --btn-text: var(--tg-theme-button-text-color, #fff);
+  --sec: var(--tg-theme-secondary-bg-color, #111827);
+  --line: color-mix(in srgb, var(--text) 12%, transparent);
+  --ok: #4ade80;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding: 14px 12px 28px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+h1 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.muted {
+  color: var(--hint);
+  font-size: 0.85rem;
+}
+.card {
+  background: var(--sec);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.card-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.card-head .title {
+  font-size: 1rem;
+  font-weight: 700;
+  justify-self: start;
+}
+.card-head .timer {
+  justify-self: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 0.92rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--btn) 22%, transparent);
+  white-space: nowrap;
+  min-width: 5.5rem;
+  text-align: center;
+}
+.card-head .timer.urgent {
+  background: color-mix(in srgb, #f97316 28%, transparent);
+}
+.card-head .timer.done {
+  background: color-mix(in srgb, var(--hint) 22%, transparent);
+  color: var(--hint);
+  font-weight: 700;
+}
+.card-head .badge-wrap {
+  justify-self: end;
+}
+.badge {
+  font-size: 0.75rem;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--btn) 25%, transparent);
+  color: var(--text);
+  font-weight: 700;
+}
+.badge.on {
+  background: color-mix(in srgb, var(--ok) 25%, transparent);
+  color: var(--ok);
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.stat {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border-radius: 12px;
+  padding: 10px;
+}
+.stat b {
+  display: block;
+  font-size: 1.05rem;
+  margin-top: 2px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  flex: 0 0 auto;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.slider {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: 0.15s;
+}
+.slider:before {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  left: 3px;
+  top: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: 0.15s;
+}
+.switch input:checked + .slider {
+  background: var(--btn);
+}
+.switch input:checked + .slider:before {
+  transform: translateX(18px);
+}
+.switch input:disabled + .slider {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+button.refresh {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 700;
+  background: var(--btn);
+  color: var(--btn-text);
+  cursor: pointer;
+}
+.error {
+  color: #f87171;
+  font-size: 0.9rem;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.tabs button {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  border-radius: 10px;
+  padding: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tabs button.active {
+  background: var(--btn);
+  color: var(--btn-text);
+  border-color: transparent;
+}
+.hidden {
+  display: none;
+}
