@@ -9,43 +9,75 @@ function resolveWebAppUrl() {
   return url.replace(/\/$/, '');
 }
 
+function tr(ctx, key, fallback) {
+  try {
+    const v = ctx.t(key);
+    if (!v || v === key || String(v).endsWith(key)) return fallback;
+    return v;
+  } catch {
+    return fallback;
+  }
+}
+
 async function appCommand(ctx) {
-  const t = ctx.t.bind(ctx);
   const url = resolveWebAppUrl();
 
   if (!url) {
-    return ctx.reply(t('app.not_configured'), { parse_mode: 'HTML' });
+    return ctx.reply(
+      tr(
+        ctx,
+        'app.not_configured',
+        '⚠️ آدرس مینی‌اپ تنظیم نشده.\nمتغیر WEBAPP_URL را روی آدرس HTTPS بگذارید.'
+      ),
+      { parse_mode: 'HTML' }
+    );
   }
 
   const openUrl = url.endsWith('/miniapp') ? url : `${url}/miniapp`;
-  const chatType = ctx.chat?.type;
-  const isPrivate = chatType === 'private';
+  const isPrivate = ctx.chat?.type === 'private';
+  const openBtn = tr(ctx, 'app.open_btn', 'باز کردن پنل');
 
-  // Inline web_app buttons are only allowed in private chats with the bot.
-  // In groups Telegram returns BUTTON_TYPE_INVALID.
+  // Inline web_app buttons only work in private chats.
   if (isPrivate) {
-    return ctx.reply(t('app.prompt'), {
-      parse_mode: 'HTML',
-      ...Markup.inlineKeyboard([
-        [Markup.button.webApp(t('app.open_btn'), openUrl)],
-      ]),
-    });
+    return ctx.reply(
+      tr(
+        ctx,
+        'app.prompt',
+        '📱 پنل کلن (مینی‌اپ)\nاز دکمه زیر وضعیت وار، رید و تنظیم اعلان‌ها را باز کنید.'
+      ),
+      {
+        parse_mode: 'HTML',
+        ...Markup.inlineKeyboard([[Markup.button.webApp(openBtn, openUrl)]]),
+      }
+    );
   }
 
   const username = ctx.botInfo?.username;
   if (!username) {
-    return ctx.reply(t('app.group_need_private'), { parse_mode: 'HTML' });
+    return ctx.reply(
+      tr(
+        ctx,
+        'app.group_need_private',
+        '📱 برای باز کردن پنل، در چت خصوصی ربات /app بزنید یا از دکمه منوی ربات استفاده کنید.'
+      ),
+      { parse_mode: 'HTML' }
+    );
   }
 
-  // Opens the bot Mini App (Menu Button / main Web App) inside Telegram
+  // Deep link opens the bot Mini App inside Telegram (not a browser page)
   const deepLink = `https://t.me/${username}?startapp`;
 
-  return ctx.reply(t('app.prompt_group'), {
-    parse_mode: 'HTML',
-    ...Markup.inlineKeyboard([
-      [Markup.button.url(t('app.open_btn'), deepLink)],
-    ]),
-  });
+  return ctx.reply(
+    tr(
+      ctx,
+      'app.prompt_group',
+      '📱 پنل کلن (مینی‌اپ)\nدر گروه دکمهٔ مستقیم WebApp مجاز نیست؛ با دکمه زیر داخل تلگرام باز می‌شود.'
+    ),
+    {
+      parse_mode: 'HTML',
+      ...Markup.inlineKeyboard([[Markup.button.url(openBtn, deepLink)]]),
+    }
+  );
 }
 
 module.exports = appCommand;
