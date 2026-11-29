@@ -14,6 +14,11 @@ const { tgLog } = require('./utils/telegramLogger');
 const { getMonitorStats } = require('./services/monitorStats');
 const { initI18n } = require('./utils/i18n');
 const maintenance = require('./services/maintenanceService');
+const { validateInitData } = require('./utils/telegramWebApp');
+const {
+  buildDashboard,
+  toggleGroupNotify,
+} = require('./services/miniappService');
 
 const bootAt = Date.now();
 let botReady = false;
@@ -36,12 +41,39 @@ function sendMiniApp(res) {
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      // Telegram Mini Apps load in iframe-like webview
       'Content-Security-Policy':
         "default-src 'self' https://telegram.org https://*.telegram.org; script-src 'self' 'unsafe-inline' https://telegram.org https://*.telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:;",
     });
     res.end(data);
   });
+}
+
+function readBody(req, limit = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error('body_too_large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', reject);
+  });
+}
+
+function authFromRequest(req) {
+  const initData =
+    req.headers['x-telegram-init-data'] ||
+    req.headers['x-telegram-initdata'] ||
+    '';
+  return validateInitData(String(initData));
 }
 
 async function checkDb() {
@@ -63,8 +95,6 @@ async function buildHealthPayload() {
   const db = await checkDb();
   const uptimeSec = Math.floor((Date.now() - bootAt) / 1000);
   const maint = maintenance.getState();
-
-  // Bot process is healthy if Telegram polling has started; DB may be degraded
   const ok = botReady;
 
   return {
@@ -125,15 +155,80 @@ function startHealthServer(port) {
         res.end(JSON.stringify(body));
       };
 
-      // Telegram Mini App test page (static)
+      // Telegram Mini App page
       if (
         method === 'GET' &&
-        (url === '/miniapp' || url === '/miniapp/' || url === '/miniapp/index.html')
+        (url === '/miniapp' ||
+          url === '/miniapp/' ||
+          url === '/miniapp/index.html')
       ) {
         return sendMiniApp(res);
       }
 
-      // Public minimal health — ready once Telegram launch callback has fired
+      // Mini App API: dashboard
+      if (method === 'GET' && url === '/api/miniapp/dashboard') {
+        const auth = authFromRequest(req);
+        if (!auth.ok) {
+          return json(401, { ok: false, error: auth.error || 'unauthorized' });
+        }
+        try {
+          const langCode = auth.user?.language_code || 'fa';
+          const lang = String(langCode).toLowerCase().startsWith('en')
+            ? 'en'
+            : 'fa';
+          const data = await buildDashboard({ lang });
+          const isOwner =
+            auth.user?.id != null &&
+            Number(auth.user.id) === Number(config.ownerTelegramId);
+          return json(200, {
+            ok: true,
+            lang,
+            isOwner,
+            user: auth.user
+              ? {
+                  id: auth.user.id,
+                  first_name: auth.user.first_name,
+                  username: auth.user.username,
+                }
+              : null,
+            data,
+          });
+        } catch (err) {
+          console.error('[MiniApp] dashboard:', err.message);
+          return json(500, { ok: false, error: 'dashboard_failed' });
+        }
+      }
+
+      // Mini App API: toggle group notify (owner only)
+      if (method === 'POST' && url === '/api/miniapp/notify/toggle') {
+        const auth = authFromRequest(req);
+        if (!auth.ok) {
+          return json(401, { ok: false, error: auth.error || 'unauthorized' });
+        }
+        try {
+          const raw = await readBody(req);
+          const body = raw ? JSON.parse(raw) : {};
+          const scope = String(body.scope || '');
+          const key = String(body.key || '');
+          const notify = await toggleGroupNotify(scope, key, auth.user?.id);
+          return json(200, { ok: true, notify });
+        } catch (err) {
+          const code = err.code || err.message;
+          if (code === 'owner_only') {
+            return json(403, { ok: false, error: 'owner_only' });
+          }
+          if (code === 'group_not_configured') {
+            return json(400, { ok: false, error: 'group_not_configured' });
+          }
+          if (err.message === 'body_too_large') {
+            return json(413, { ok: false, error: 'body_too_large' });
+          }
+          console.error('[MiniApp] notify toggle:', err.message);
+          return json(400, { ok: false, error: err.message || 'toggle_failed' });
+        }
+      }
+
+      // Public minimal health
       if (method === 'GET' && (url === '/' || url === '/health')) {
         const ok = botReady;
         return json(ok ? 200 : 503, {
@@ -145,7 +240,7 @@ function startHealthServer(port) {
         });
       }
 
-      // Detailed health — requires HEALTH_TOKEN via header or query
+      // Detailed health
       if (method === 'GET' && url === '/health/detail') {
         const token = config.healthToken;
         if (!token) {
@@ -177,7 +272,7 @@ function startHealthServer(port) {
 
   server.listen(port, '0.0.0.0', () => {
     console.log(`[OK] Health server listening on port ${port}`);
-    console.log('[OK] Mini App test path: /miniapp');
+    console.log('[OK] Mini App: /miniapp  API: /api/miniapp/dashboard');
   });
 
   return server;
@@ -205,7 +300,6 @@ async function main() {
     if (maintState.endsAt) console.log(`[INFO] Ends at: ${maintState.endsAt}`);
   }
 
-  // Database is best-effort. Quota / outage must not kill the process.
   try {
     await migrate();
     await pool.query('SELECT 1');
@@ -216,7 +310,6 @@ async function main() {
     console.error('[WARN] Database unavailable — starting in degraded mode');
     console.error('[WARN]', err.message);
 
-    // Auto-enable maintenance so monitors stay off and users see a clear message
     if (!maintenance.isEnabled()) {
       try {
         await maintenance.enable({
@@ -239,8 +332,6 @@ async function main() {
   tgLog.setBot(bot);
   maintenance.setBot(bot);
 
-  // Telegraf 4.11+: launch() promise stays pending while polling runs.
-  // Use the onLaunch callback so botReady /health can become 200.
   bot
     .launch(() => {
       botReady = true;
