@@ -84,7 +84,8 @@ async function checkDb() {
   } catch (err) {
     return {
       ok: false,
-      latencyMs: Date.now() -n      error: String(err.message || err).slice(0, 200),
+      latencyMs: Date.now() - start,
+      error: String(err.message || err).slice(0, 200),
     };
   }
 }
