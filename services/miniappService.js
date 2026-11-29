@@ -1,12 +1,10 @@
 const config = require('../config');
-const { getCurrentWar } = require('../api/clash');
+const { getCurrentWar, getCapitalRaidSeasons } = require('../api/clash');
 const { findOurCwlWar } = require('./cwlService');
-const { getCapitalRaidSeasons } = require('../api/clash');
 const {
   parseClashTime,
   stripEmojis,
   formatTag,
-  normalizeTag,
   warStateLabel,
   formatWarTime,
   getAttacksPerMember,
@@ -15,10 +13,32 @@ const { extractMembers, countAttacks } = require('./warHtml');
 const {
   getNotifySettings,
   toggleNotifySetting,
+  getChatLanguage,
   NOTIFY_KEYS,
   CAPITAL_NOTIFY_KEYS,
 } = require('./settingsService');
 const { memberAttackCount } = require('./capitalNotify');
+
+function toIso(date) {
+  if (!date || !(date instanceof Date) || Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
+function warTitle(isCwl, state, meta, lang) {
+  const fa = lang !== 'en';
+  if (!state || state === 'notInWar') {
+    return fa ? '⚔️ وار' : '⚔️ War';
+  }
+  if (isCwl) {
+    if (meta?.cwlDay && meta?.cwlTotalDays) {
+      return fa
+        ? `🏟 لیگ · روز ${meta.cwlDay}/${meta.cwlTotalDays}`
+        : `🏟 CWL · Day ${meta.cwlDay}/${meta.cwlTotalDays}`;
+    }
+    return fa ? '🏟 لیگ کلن‌ها' : '🏟 CWL';
+  }
+  return fa ? '⚔️ وار' : '⚔️ War';
+}
 
 function summarizeWar(war, isCwl, meta, lang) {
   if (!war || !war.state || war.state === 'notInWar') {
@@ -27,6 +47,7 @@ function summarizeWar(war, isCwl, meta, lang) {
       isCwl: false,
       state: 'notInWar',
       stateLabel: warStateLabel('notInWar', lang),
+      title: warTitle(false, 'notInWar', null, lang),
       opponent: null,
       ourStars: null,
       theirStars: null,
@@ -36,6 +57,10 @@ function summarizeWar(war, isCwl, meta, lang) {
       attacksMax: null,
       startLabel: null,
       endLabel: null,
+      startAt: null,
+      endAt: null,
+      timerTarget: null,
+      timerMode: null,
       cwlDay: null,
       cwlTotalDays: null,
     };
@@ -47,11 +72,22 @@ function summarizeWar(war, isCwl, meta, lang) {
   const start = parseClashTime(war.startTime);
   const end = parseClashTime(war.endTime);
 
+  let timerTarget = null;
+  let timerMode = null;
+  if (war.state === 'preparation' && start) {
+    timerTarget = toIso(start);
+    timerMode = 'to_start';
+  } else if ((war.state === 'inWar' || war.state === 'warEnded') && end) {
+    timerTarget = toIso(end);
+    timerMode = war.state === 'inWar' ? 'to_end' : 'ended';
+  }
+
   return {
     active: true,
     isCwl: Boolean(isCwl),
     state: war.state,
     stateLabel: warStateLabel(war.state, lang),
+    title: warTitle(isCwl, war.state, meta, lang),
     opponent: stripEmojis(war.opponent?.name || '') || war.opponent?.tag || '—',
     opponentTag: formatTag(war.opponent?.tag),
     ourStars: war.clan?.stars ?? 0,
@@ -63,6 +99,10 @@ function summarizeWar(war, isCwl, meta, lang) {
     teamSize,
     startLabel: start ? formatWarTime(start, lang) : null,
     endLabel: end ? formatWarTime(end, lang) : null,
+    startAt: toIso(start),
+    endAt: toIso(end),
+    timerTarget,
+    timerMode,
     cwlDay: meta?.cwlDay || null,
     cwlTotalDays: meta?.cwlTotalDays || null,
   };
@@ -70,7 +110,16 @@ function summarizeWar(war, isCwl, meta, lang) {
 
 function summarizeRaid(season, lang) {
   if (!season) {
-    return { active: false, state: null, stateLabel: '—' };
+    return {
+      active: false,
+      state: null,
+      stateLabel: '—',
+      title: lang === 'en' ? '🏛 Capital Raid' : '🏛 رید کپیتال',
+      startAt: null,
+      endAt: null,
+      timerTarget: null,
+      timerMode: null,
+    };
   }
   const members = season.members || [];
   const pending = members.filter((m) => memberAttackCount(m) <= 0).length;
@@ -88,10 +137,21 @@ function summarizeRaid(season, lang) {
           : 'پایان‌یافته'
         : state;
 
+  let timerTarget = null;
+  let timerMode = null;
+  if (state === 'ongoing' && end) {
+    timerTarget = toIso(end);
+    timerMode = 'to_end';
+  } else if (state === 'ended' && end) {
+    timerTarget = toIso(end);
+    timerMode = 'ended';
+  }
+
   return {
     active: state === 'ongoing',
     state,
     stateLabel,
+    title: lang === 'en' ? '🏛 Capital Raid' : '🏛 رید کپیتال',
     loot: season.capitalTotalLoot ?? 0,
     raidsCompleted: season.raidsCompleted ?? 0,
     totalAttacks: season.totalAttacks ?? 0,
@@ -100,10 +160,26 @@ function summarizeRaid(season, lang) {
     pendingAttacks: members.length ? pending : null,
     startLabel: start ? formatWarTime(start, lang) : null,
     endLabel: end ? formatWarTime(end, lang) : null,
+    startAt: toIso(start),
+    endAt: toIso(end),
+    timerTarget,
+    timerMode,
   };
 }
 
+async function resolveDashboardLang(preferred) {
+  if (preferred === 'fa' || preferred === 'en') return preferred;
+  if (config.telegramGroupId) {
+    try {
+      const g = await getChatLanguage(config.telegramGroupId);
+      if (g === 'en' || g === 'fa') return g;
+    } catch (_) {}
+  }
+  return 'fa';
+}
+
 async function buildDashboard({ lang = 'fa' } = {}) {
+  const resolvedLang = await resolveDashboardLang(lang);
   let warSummary;
   let cwlFound = null;
 
@@ -121,7 +197,7 @@ async function buildDashboard({ lang = 'fa' } = {}) {
         cwlDay: cwlFound.cwlDay,
         cwlTotalDays: cwlFound.cwlTotalDays,
       },
-      lang
+      resolvedLang
     );
   } else {
     let war = null;
@@ -131,16 +207,24 @@ async function buildDashboard({ lang = 'fa' } = {}) {
       if (err.isNotFound) war = { state: 'notInWar' };
       else throw err;
     }
-    warSummary = summarizeWar(war, false, null, lang);
+    warSummary = summarizeWar(war, false, null, resolvedLang);
   }
 
   let raidSummary;
   try {
     const data = await getCapitalRaidSeasons(config.clanTag, 1);
-    raidSummary = summarizeRaid(data?.items?.[0] || null, lang);
+    raidSummary = summarizeRaid(data?.items?.[0] || null, resolvedLang);
   } catch (err) {
     console.warn('[MiniApp] raid lookup:', err.message);
-    raidSummary = { active: false, state: null, stateLabel: '—', error: true };
+    raidSummary = {
+      active: false,
+      state: null,
+      stateLabel: '—',
+      title: resolvedLang === 'en' ? '🏛 Capital Raid' : '🏛 رید کپیتال',
+      error: true,
+      timerTarget: null,
+      timerMode: null,
+    };
   }
 
   let notify = null;
@@ -155,6 +239,7 @@ async function buildDashboard({ lang = 'fa' } = {}) {
   return {
     clanTag: formatTag(config.clanTag),
     groupConfigured: Boolean(config.telegramGroupId),
+    lang: resolvedLang,
     war: warSummary,
     raid: raidSummary,
     notify,
