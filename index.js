@@ -19,6 +19,7 @@ const {
   buildDashboard,
   toggleGroupNotify,
 } = require('./services/miniappService');
+const { escapeHtml } = require('./utils/helpers');
 
 const bootAt = Date.now();
 let botReady = false;
@@ -67,14 +68,6 @@ const MINIAPP_MIME = {
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
 };
-
-function escapeHtml(text) {
-  return String(text ?? '')
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"');
-}
 
 function formatUptime(sec) {
   const s = Math.max(0, Number(sec) || 0);
@@ -603,7 +596,6 @@ function startHealthServer(port) {
         }
       }
 
-      // Pretty landing / status page
       if (method === 'GET' && url === '/') {
         const html = buildStatusPageHtml();
         res.writeHead(botReady ? 200 : 503, {
@@ -614,7 +606,6 @@ function startHealthServer(port) {
         return;
       }
 
-      // Machine-readable health (monitors / uptime checks)
       if (method === 'GET' && url === '/health') {
         const ok = botReady;
         return json(ok ? 200 : 503, {
