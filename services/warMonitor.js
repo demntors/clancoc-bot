@@ -557,9 +557,21 @@ function scheduleNext(bot, ms) {
   if (monitorStopped) return;
   if (monitorTimer) clearTimeout(monitorTimer);
   monitorTimer = setTimeout(async () => {
-    const result = await checkWarStatus(bot);
-    const next = result?.interval?.ms || config.warPollActiveMs || 120000;
-    scheduleNext(bot, next);
+    let next = config.warPollActiveMs || 120000;
+    try {
+      const result = await checkWarStatus(bot);
+      next = result?.interval?.ms || next;
+    } catch (err) {
+      console.error('[WarMonitor] tick threw, rescheduling:', err?.message);
+      await tgLog
+        .error('War monitor tick crashed', err?.stack || String(err), {
+          module: 'WarMonitor',
+        })
+        .catch(() => {});
+    } finally {
+      // Always keep the loop alive (#6)
+      scheduleNext(bot, next);
+    }
   }, ms);
 }
 
