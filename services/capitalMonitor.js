@@ -86,7 +86,7 @@ function scheduleNext(bot, ms) {
         })
         .catch(() => {});
     } finally {
-      // Always keep the loop alive (#6)
+      // Keep the poll loop alive even if a tick throws.
       scheduleNext(bot, next);
     }
   }, ms);
