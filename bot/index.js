@@ -46,6 +46,11 @@ const {
   maintenanceAction,
   maintenanceTextMessage,
 } = maintenanceCommand;
+const importLinksCommand = require('../commands/importlinks');
+const {
+  importLinksConfirmAction,
+  importLinksCancelAction,
+} = importLinksCommand;
 
 function createBot() {
   const bot = new Telegraf(config.botToken);
@@ -105,6 +110,11 @@ function createBot() {
   bot.command('testnotify', testNotifyCommand);
   bot.command('testlog', testLogCommand);
   bot.command('testw', testwCommand);
+
+  // Temporary: restore account links from old Neon DB
+  bot.command('importlinks', importLinksCommand);
+  bot.action(/^importlinks:confirm:\d+$/, importLinksConfirmAction);
+  bot.action(/^importlinks:cancel:\d+$/, importLinksCancelAction);
 
   // Maintenance text steps first, then link token handler
   bot.on('text', maintenanceTextMessage);
