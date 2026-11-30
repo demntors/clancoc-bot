@@ -29,12 +29,16 @@ async function markNotification(warKey, eventType, payloadHash = null) {
  * Returns true only for the first successful claim (prevents duplicate sends).
  */
 async function claimNotification(warKey, eventType, payloadHash = null) {
+  // Do not retry: a committed insert + lost response would look like a failed claim
+  // and permanently suppress the notification (#4).
   const res = await query(
     `INSERT INTO war_notifications (war_key, event_type, payload_hash)
      VALUES ($1, $2, $3)
      ON CONFLICT (war_key, event_type) DO NOTHING
      RETURNING war_key`,
-    [warKey, eventType, payloadHash]
+    [warKey, eventType, payloadHash],
+    1,
+    { retry: false }
   );
   return res.rowCount > 0;
 }
