@@ -1,1 +1,53 @@
-PLACEHOLDER_WILL_FAIL
+{
+  "common": {
+    "back": "◀️ بازگشت",
+    "error": "❌ خطا: {{message}}",
+    "generic_error": "⚠️ خطایی رخ داد. لطفاً بعداً دوباره تلاش کنید.",
+    "player_fallback": "بازیکن",
+    "rank": "#",
+    "clan": "کلن",
+    "stars": "ستاره",
+    "destruction": "تخریب",
+    "opponent": "حریف",
+    "player": "بازیکن",
+    "th": "TH",
+    "attack": "حمله",
+    "defense": "دفاع",
+    "our_clan": "کلن ما"
+  },
+  "settings": {
+    "notif_key_league_end": "پایان فصل لیگ",
+    "notif_key_preparation": "آماده‌سازی / پیدا شدن حریف",
+    "notif_key_battle_start": "شروع جنگ",
+    "notif_key_one_hour_left": "۱ ساعت باقی‌مانده",
+    "notif_key_war_ended": "پایان جنگ",
+    "notif_key_attack": "حمله جدید (پیش‌فرض خاموش)",
+    "notif_key_raid_start": "شروع Raid Weekend",
+    "notif_key_raid_ended": "پایان Raid Weekend",
+    "notif_key_reminder": "یادآوری حمله نزدن‌ها",
+    "notif_enabled": "✅ روشن شد",
+    "notif_disabled": "❌ خاموش شد",
+    "menu_notifications": "🔔 اعلان‌ها",
+    "menu_language": "🌐 زبان",
+    "title_group": "⚙️ تنظیمات گروه",
+    "title_private": "⚙️ تنظیمات شخصی",
+    "choose_language": "زبان را انتخاب کنید:",
+    "current_language": "زبان فعلی: <b>{{language}}</b>",
+    "denied": "⛔ فقط ادمین‌های گروه و مالک ربات می‌توانند تنظیمات گروه را تغییر دهند.",
+    "notif_menu_title": "🔔 تنظیمات اعلان‌های گروه",
+    "notif_war": "⚔️ وار معمولی",
+    "notif_cwl": "🏟 لیگ کلن‌ها (CWL)",
+    "notif_capital": "🏛 پایتخت / Raid",
+    "notif_war_title": "⚔️ اعلان‌های وار معمولی",
+    "notif_cwl_title": "🏟 اعلان‌های لیگ کلن‌ها",
+    "notif_capital_title": "🏛 اعلان‌های پایتخت",
+    "saved": "✅ زبان ذخیره شد."
+  },
+  "link": {
+    "dm_required": "برای لینک حساب، توکن را فقط در چت خصوصی ربات بفرست.\nهمین دستور را در PV ربات بزن.",
+    "ask_token": "توکن API بازی را برای {{tag}} بفرست.",
+    "token_invalid": "توکن نامعتبر است.",
+    "btn_cancel": "❌ لغو",
+    "btn_confirm": "✅ تأیید"
+  }
+}
