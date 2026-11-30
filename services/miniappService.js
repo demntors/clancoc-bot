@@ -15,6 +15,7 @@ const {
   toggleNotifySetting,
   getChatLanguage,
   NOTIFY_KEYS,
+  CWL_EXTRA_NOTIFY_KEYS,
   CAPITAL_NOTIFY_KEYS,
 } = require('./settingsService');
 const { memberAttackCount } = require('./capitalNotify');
@@ -245,7 +246,7 @@ async function buildDashboard({ lang = 'fa' } = {}) {
     notify,
     notifyKeys: {
       war: NOTIFY_KEYS,
-      cwl: NOTIFY_KEYS,
+      cwl: [...NOTIFY_KEYS, ...CWL_EXTRA_NOTIFY_KEYS],
       capital: CAPITAL_NOTIFY_KEYS,
     },
     generatedAt: new Date().toISOString(),
