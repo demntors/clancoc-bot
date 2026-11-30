@@ -78,6 +78,9 @@ const config = {
 
   cwlStandingsCacheTtlMs: intEnv('CWL_STANDINGS_CACHE_TTL_MS', 600000),
   cwlStandingsConcurrency: intEnv('CWL_STANDINGS_CONCURRENCY', 3),
+  cwlFindCacheTtlMs: intEnv('CWL_FIND_CACHE_TTL_MS', 25 * 1000),
+  cwlWarCacheTtlMs: intEnv('CWL_WAR_CACHE_TTL_MS', 20 * 1000),
+  cwlGroupCacheTtlMs: intEnv('CWL_GROUP_CACHE_TTL_MS', 60 * 1000),
 
   clashMaxRetries: intEnv('CLASH_MAX_RETRIES', 3),
   clashApiTimeoutMs: intEnv('CLASH_API_TIMEOUT_MS', 15000),
