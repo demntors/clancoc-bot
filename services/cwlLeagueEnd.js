@@ -126,60 +126,73 @@ async function notifyCwlLeagueEnded(
 
   if (!(await claimNotification(leagueKey, event))) return;
 
-  const lang = await groupLang();
-  const our = data.ourRow;
-  const totalClans = data.standings.length;
-  const seasonLine = data.season
-    ? `<p>${t('cwl.season', {
-        lng: lang,
-        season: escapeHtml(String(data.season)),
-      })}</p>`
-    : '';
-  const summary = our
-    ? `<p>${t('notify.league_rank', {
-        lng: lang,
-        rank: our.rank,
-        total: totalClans,
-        stars: our.stars,
-        wins: our.wins,
-      })}</p>`
-    : '';
+  let html;
+  try {
+    const lang = await groupLang();
+    const our = data.ourRow;
+    const totalClans = data.standings.length;
+    const seasonLine = data.season
+      ? `<p>${t('cwl.season', {
+          lng: lang,
+          season: escapeHtml(String(data.season)),
+        })}</p>`
+      : '';
+    const summary = our
+      ? `<p>${t('notify.league_rank', {
+          lng: lang,
+          rank: our.rank,
+          total: totalClans,
+          stars: our.stars,
+          wins: our.wins,
+        })}</p>`
+      : '';
 
-  const thanks = await buildThanksMentionsHtml(data.ourPlayerStars || {}, lang);
-  const rows = buildLeagueEndStandingsTable(data.standings);
+    const thanks = await buildThanksMentionsHtml(data.ourPlayerStars || {}, lang);
+    const rows = buildLeagueEndStandingsTable(data.standings);
 
-  const html = `<h2>${t('notify.league_ended_title', { lng: lang })}</h2>
+    html = `<h2>${t('notify.league_ended_title', { lng: lang })}</h2>
 ${seasonLine}
 <p>${t('notify.league_final', { lng: lang })}</p>
 <table bordered striped compact>
 <tr><th>${t('common.rank', { lng: lang })}</th><th>${t('common.clan', {
-    lng: lang,
-  })}</th><th>${t('common.stars', { lng: lang })}</th><th>${t(
-    'common.destruction',
-    { lng: lang }
-  )}</th></tr>
+      lng: lang,
+    })}</th><th>${t('common.stars', { lng: lang })}</th><th>${t(
+      'common.destruction',
+      { lng: lang }
+    )}</th></tr>
 ${rows}
 </table>
 ${summary}
 ${thanks}
 <p>${t('notify.good_job', { lng: lang })}</p>`.trim();
 
-  const sent = await sendToGroup(bot, html, lang);
-  if (!sent) {
+    const sent = await sendToGroup(bot, html, lang);
+    if (!sent) {
+      try {
+        await releaseNotification(leagueKey, event);
+      } catch (_) {}
+      return;
+    }
+    await tgLog.info(
+      `Notification sent: CWL league ended — rank ${our?.rank || '?'}/${totalClans}`,
+      {
+        season: String(season),
+        groupState: String(data.state || ''),
+        activeWars: data.activeWars,
+      },
+      { module: 'WarMonitor' }
+    );
+  } catch (err) {
+    console.error('[WarMonitor] CWL league-end build/send failed:', err.message);
     try {
       await releaseNotification(leagueKey, event);
     } catch (_) {}
-    return;
+    await tgLog
+      .error('CWL league-end notify failed', err?.stack || String(err), {
+        module: 'WarMonitor',
+      })
+      .catch(() => {});
   }
-  await tgLog.info(
-    `Notification sent: CWL league ended — rank ${our?.rank || '?'}/${totalClans}`,
-    {
-      season: String(season),
-      groupState: String(data.state || ''),
-      activeWars: data.activeWars,
-    },
-    { module: 'WarMonitor' }
-  );
 }
 
 module.exports = { notifyCwlLeagueEnded };
