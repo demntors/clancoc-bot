@@ -74,9 +74,21 @@ function scheduleNext(bot, ms) {
   if (monitorStopped) return;
   if (monitorTimer) clearTimeout(monitorTimer);
   monitorTimer = setTimeout(async () => {
-    const result = await checkCapitalStatus(bot);
-    const next = result?.intervalMs || 45 * 60 * 1000;
-    scheduleNext(bot, next);
+    let next = config.capitalPollIdleMs || 45 * 60 * 1000;
+    try {
+      const result = await checkCapitalStatus(bot);
+      next = result?.intervalMs || next;
+    } catch (err) {
+      console.error('[CapitalMonitor] tick threw, rescheduling:', err?.message);
+      await tgLog
+        .error('Capital monitor tick crashed', err?.stack || String(err), {
+          module: 'CapitalMonitor',
+        })
+        .catch(() => {});
+    } finally {
+      // Always keep the loop alive (#6)
+      scheduleNext(bot, next);
+    }
   }, ms);
 }
 
