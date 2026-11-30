@@ -15,7 +15,7 @@ const {
   releaseNotification,
 } = require('./warState');
 const { t, DEFAULT_LANG } = require('../utils/i18n');
-const { formatReportText } = require('./reportFormat');
+const { formatReportText, formatReportHtml } = require('./reportFormat');
 const { tgLog } = require('../utils/telegramLogger');
 
 const SNAPSHOT_MIN_GAP_MS = 20 * 60 * 60 * 1000;
@@ -529,11 +529,8 @@ async function maybeAnnouncePreviousMonth(bot, sendToGroup) {
 
     const { groupLang } = require('./warNotify');
     const lang = await groupLang();
-    const text = formatReportText(report, lang);
-    const html = `<h2>${t('report.auto_title', {
-      lng: lang,
-      month: prev,
-    })}</h2><p>${text.replace(/\n/g, '<br/>')}</p>`;
+    // Same rich layout as /report (tables), not the old plain-text wrap
+    const html = formatReportHtml(report, lang);
 
     let sent = false;
     if (typeof sendToGroup === 'function') {
