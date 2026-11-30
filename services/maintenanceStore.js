@@ -1,8 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(__dirname, '..', 'data');
 const FILE_PATH = path.join(DATA_DIR, 'maintenance.json');
+
+// One boot log so operators know which file is authoritative
+console.log(`[MaintenanceStore] state file: ${FILE_PATH}`);
 
 const DEFAULT_STATE = {
   enabled: false,
