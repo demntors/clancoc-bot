@@ -43,7 +43,7 @@ async function groupNotifyEnabled(scope, key) {
   try {
     return await isNotifyEnabled(config.telegramGroupId, scope, key);
   } catch {
-    returnreturn true;
+    return true;
   }
 }
 
@@ -326,7 +326,7 @@ async function notifyWarEndedFromSaved(bot, last, isCwl = false) {
     else if (ourDest < theirDest) result = 'lose';
     const title = isCwl
       ? t('notify.war_ended_cwl', { lng: lang })
-      : t('.notify.war_ended', { lng: lang });
+      : t('notify.war_ended', { lng: lang });
     return `<h2>${title}</h2>
 <p><i>${t('notify.offline_note', { lng: lang })}</i></p>
 <table bordered striped compact>
@@ -389,7 +389,6 @@ async function notifyWarEnded(bot, war, isCwl = false) {
   }
 }
 
-/** Diff previous vs current members to find newly landed attacks. */
 function findNewAttacks(prevMembers, nextMembers) {
   const prevMap = new Map();
   for (const m of prevMembers || []) {
@@ -414,7 +413,6 @@ function findNewAttacks(prevMembers, nextMembers) {
   return found;
 }
 
-/** Look up defender (enemy) town hall level from war.opponent.members */
 function findDefenderTh(war, defenderTag) {
   if (!defenderTag || !war?.opponent?.members) return null;
   const clean = normalizeTag(defenderTag);
