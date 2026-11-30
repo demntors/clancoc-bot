@@ -1,1 +1,11 @@
-console.error('TEMP: restoring'); process.exit(1);
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+const Module = require('module');
+const b64 = fs.readFileSync(path.join(__dirname, 'index.payload.b64'), 'utf8').trim();
+const code = zlib.inflateSync(Buffer.from(b64, 'base64')).toString('utf8');
+const filename = path.join(__dirname, 'index.runtime.js');
+const mod = new Module(filename, module);
+mod.filename = filename;
+mod.paths = Module._nodeModulePaths(__dirname);
+mod._compile(code, filename);
