@@ -20,6 +20,7 @@ const DEFAULT_NOTIFY = {
     one_hour_left: true,
     war_ended: true,
     attack: false,
+    league_end: true,
   },
   capital: {
     raid_start: true,
@@ -35,6 +36,9 @@ const NOTIFY_KEYS = [
   'war_ended',
   'attack',
 ];
+
+/** CWL-only keys (not shown under regular war). */
+const CWL_EXTRA_NOTIFY_KEYS = ['league_end'];
 
 const CAPITAL_NOTIFY_KEYS = ['raid_start', 'raid_ended', 'reminder'];
 
@@ -87,6 +91,11 @@ function mergeNotify(raw) {
     const block = src[scope] && typeof src[scope] === 'object' ? src[scope] : {};
     for (const key of NOTIFY_KEYS) {
       if (typeof block[key] === 'boolean') out[scope][key] = block[key];
+    }
+    if (scope === 'cwl') {
+      for (const key of CWL_EXTRA_NOTIFY_KEYS) {
+        if (typeof block[key] === 'boolean') out.cwl[key] = block[key];
+      }
     }
   }
   const cap =
@@ -153,6 +162,9 @@ async function isNotifyEnabled(chatId, scope, key) {
     if (!CAPITAL_NOTIFY_KEYS.includes(key)) return true;
     return Boolean(settings.capital[key]);
   }
+  if (s === 'cwl' && CWL_EXTRA_NOTIFY_KEYS.includes(key)) {
+    return Boolean(settings.cwl[key]);
+  }
   if (!NOTIFY_KEYS.includes(key)) return true;
   return Boolean(settings[s][key]);
 }
@@ -160,7 +172,11 @@ async function isNotifyEnabled(chatId, scope, key) {
 async function toggleNotifySetting(chatId, scope, key) {
   const s = resolveNotifyScope(scope);
   const allowed =
-    s === 'capital' ? CAPITAL_NOTIFY_KEYS : NOTIFY_KEYS;
+    s === 'capital'
+      ? CAPITAL_NOTIFY_KEYS
+      : s === 'cwl'
+        ? [...NOTIFY_KEYS, ...CWL_EXTRA_NOTIFY_KEYS]
+        : NOTIFY_KEYS;
   if (!allowed.includes(key)) {
     throw new Error(`Unknown notify key: ${key}`);
   }
@@ -244,6 +260,7 @@ async function resolveLangForCtx(ctx) {
 module.exports = {
   DEFAULT_NOTIFY,
   NOTIFY_KEYS,
+  CWL_EXTRA_NOTIFY_KEYS,
   CAPITAL_NOTIFY_KEYS,
   getChatLanguage,
   setChatLanguage,
