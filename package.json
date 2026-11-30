@@ -6,8 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "db:migrate": "node database/migrate.js",
-    "test": "node --test test/",
-    "test:watch": "node --test --watch test/"
+    "test": "node --test test/*.test.js",
+    "test:watch": "node --test --watch test/*.test.js"
   },
   "engines": {
     "node": ">=18"
