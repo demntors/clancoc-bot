@@ -52,7 +52,14 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function query(text, params = [], attempt = 1) {
+/**
+ * @param {string} text
+ * @param {any[]} [params]
+ * @param {number} [attempt]
+ * @param {{ retry?: boolean }} [options] set retry:false for non-idempotent claims
+ */
+async function query(text, params = [], attempt = 1, options = {}) {
+  const allowRetry = options.retry !== false;
   const start = Date.now();
   try {
     const res = await pool.query(text, params);
@@ -63,12 +70,12 @@ async function query(text, params = [], attempt = 1) {
     }
     return res;
   } catch (err) {
-    if (attempt < 3 && isRetryableDbError(err)) {
+    if (allowRetry && attempt < 3 && isRetryableDbError(err)) {
       console.warn(
         `[DB] Retryable error (attempt ${attempt}/3): ${err.message}`
       );
       await sleep(250 * attempt);
-      return query(text, params, attempt + 1);
+      return query(text, params, attempt + 1, options);
     }
     console.error('[DB] Query error:', err.message);
     throw err;
