@@ -5,7 +5,9 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "db:migrate": "node database/migrate.js"
+    "db:migrate": "node database/migrate.js",
+    "test": "node --test test/",
+    "test:watch": "node --test --watch test/"
   },
   "engines": {
     "node": ">=18"

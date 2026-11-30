@@ -220,7 +220,11 @@ function buildWarKeyFromSaved(last) {
   if (!last || !last.opponent_tag) return null;
   const opp = normalizeTag(last.opponent_tag);
   const start = last.preparation_start || last.start_time;
-  const t = start ? new Date(start).getTime() : 0;
+  // Use the same parser as buildWarKey: the saved value is a timestamptz (Date
+  // or ISO string) from Postgres, but a raw Clash string must also round-trip
+  // to the identical key or war-end notifications never dedupe.
+  const parsed = parseClashTime(start);
+  const t = parsed ? parsed.getTime() : 0;
   if (!opp || !t) return null;
   return `${opp}_${t}`;
 }
