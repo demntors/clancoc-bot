@@ -120,6 +120,11 @@ async function linkCommand(ctx) {
     return ctx.reply(ctx.t('common.error', { message: err.message }), HTML);
   }
 
+  // Token must be entered in private chat only (#14)
+  if (ctx.chat?.type && ctx.chat.type !== 'private') {
+    return ctx.reply(ctx.t('link.dm_required'), HTML);
+  }
+
   setPending(from.id, {
     step: 'await_token',
     tag: clean,
@@ -127,12 +132,7 @@ async function linkCommand(ctx) {
   });
 
   const tag = formatTag(clean);
-  const hint =
-    ctx.chat?.type && ctx.chat.type !== 'private'
-      ? `\n\n${ctx.t('link.prefer_private')}`
-      : '';
-
-  return ctx.reply(ctx.t('link.ask_token', { tag }) + hint, {
+  return ctx.reply(ctx.t('link.ask_token', { tag }), {
     ...HTML,
     ...cancelKeyboard(from.id, ctx.t('link.btn_cancel')),
   });
@@ -149,6 +149,11 @@ async function linkTokenMessage(ctx, next) {
   const pending = getPending(from.id);
   if (!pending || pending.step !== 'await_token') return next();
 
+  // Never treat group text as a credential (#14)
+  if (ctx.chat?.type && ctx.chat.type !== 'private') {
+    return next();
+  }
+
   const token = String(ctx.message.text).trim();
   // In-game CoC API tokens are short (~8 chars), one-time use
   if (token.length < 4 || token.length > 64 || /\s/.test(token)) {
@@ -158,12 +163,10 @@ async function linkTokenMessage(ctx, next) {
     });
   }
 
-  // Best-effort: delete the message containing the token (private chats)
-  if (ctx.chat?.type === 'private') {
-    try {
-      await ctx.deleteMessage();
-    } catch (_) {}
-  }
+  // Best-effort: delete the message containing the token
+  try {
+    await ctx.deleteMessage();
+  } catch (_) {}
 
   try {
     const player = await verifyPlayerWithToken(pending.tag, token);
