@@ -10,6 +10,7 @@ const {
   getNotifySettings,
   toggleNotifySetting,
   NOTIFY_KEYS,
+  CWL_EXTRA_NOTIFY_KEYS,
   CAPITAL_NOTIFY_KEYS,
 } = require('../services/settingsService');
 
@@ -115,7 +116,12 @@ function notifMenuKeyboard(lang) {
 
 function notifScopeKeyboard(lang, scope, settings) {
   const block = settings[scope] || {};
-  const keys = scope === 'capital' ? CAPITAL_NOTIFY_KEYS : NOTIFY_KEYS;
+  const keys =
+    scope === 'capital'
+      ? CAPITAL_NOTIFY_KEYS
+      : scope === 'cwl'
+        ? [...NOTIFY_KEYS, ...CWL_EXTRA_NOTIFY_KEYS]
+        : NOTIFY_KEYS;
   const rows = keys.map((key) => [
     {
       text: `${onOff(block[key])} ${t(`settings.notif_key_${key}`, { lng: lang })}`,
@@ -163,6 +169,9 @@ function isNotifyScope(name) {
 
 function isValidNotifyKey(scope, key) {
   if (scope === 'capital') return CAPITAL_NOTIFY_KEYS.includes(key);
+  if (scope === 'cwl') {
+    return NOTIFY_KEYS.includes(key) || CWL_EXTRA_NOTIFY_KEYS.includes(key);
+  }
   return NOTIFY_KEYS.includes(key);
 }
 
