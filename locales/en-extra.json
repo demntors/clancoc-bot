@@ -141,7 +141,11 @@
     "best_war": "Best war: {{stars}} ⭐ vs {{opponent}}",
     "warn_missed": "⚠️ {{count}} unused attacks across {{wars}} wars",
     "warn_zero": "⚠️ {{count}} wars with zero stars (attacked but scored nothing)",
-    "footnote": "Based on {{wars}} wars recorded by the bot"
+    "footnote": "Based on {{wars}} wars recorded by the bot",
+    "picker_title": "👥 Pick a player",
+    "picker_hint": "{{count}} members — tap one to open their war card.",
+    "picker_empty": "📭 No members found. If the clan just started, try again after the first war.",
+    "btn_back": "🔙 Back to list"
   },
   "rate": {
     "player": "⏳ Too many /player requests.\nPlease try again in about <b>{{sec}}</b> seconds."

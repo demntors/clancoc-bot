@@ -24,6 +24,13 @@ const {
   buildPlayerSummary,
   DEFAULT_WINDOW,
 } = require('../services/playerStatsService');
+const {
+  sendPicker,
+  buildKeyboard,
+  loadRoster,
+  loadRosterFromDb,
+  buildPickerHtml,
+} = require('../services/playerPicker');
 
 function pct(value) {
   if (value == null || !Number.isFinite(value)) return '—';
@@ -168,6 +175,155 @@ function buildPlayerText(summary, tag, live, t) {
   return out.join('\n');
 }
 
+/** Shared card renderer for both the command and the picker buttons. */
+async function renderCard(ctx, tag, t) {
+  const rows = await fetchPlayerHistory(tag, DEFAULT_WINDOW);
+  const summary = buildPlayerSummary(rows, {});
+  if (!summary) return null;
+
+  let live = null;
+  try {
+    live = await getPlayer(tag);
+  } catch (err) {
+    console.warn('[/player] live lookup failed:', err.message);
+  }
+
+  const oldest = rows[rows.length - 1]?.ended_at || null;
+  try {
+    summary.clanWars = await countClanWarsSince(oldest);
+  } catch (err) {
+    console.warn('[/player] clan war count failed:', err.message);
+  }
+  summary.attendance = summary.clanWars
+    ? summary.wars / summary.clanWars
+    : null;
+
+  return {
+    summary,
+    live,
+    html: buildPlayerHtml(summary, tag, live, t),
+    text: buildPlayerText(summary, tag, live, t),
+  };
+}
+
+/**
+ * Button handler for the picker: `pl:<TAG>`.
+ * Edits the picker message in place so the chat does not fill with cards.
+ */
+async function playerPickAction(ctx) {
+  const lang = ctx.lang || 'fa';
+  const t = ctx.t.bind(ctx);
+  try {
+    await ctx.answerCbQuery();
+
+    const data = ctx.callbackQuery?.data || '';
+    const tag = formatTag(data.slice(3));
+    if (!isValidTag(tag)) {
+      return ctx.reply(t('player.usage'), { parse_mode: 'HTML' });
+    }
+
+    const card = await renderCard(ctx, tag, t);
+    if (!card) {
+      return ctx.reply(t('player.no_data', { tag: escapeHtml(tag) }), {
+        parse_mode: 'HTML',
+      });
+    }
+
+    const msg = ctx.callbackQuery?.message;
+    const keyboard = {
+      inline_keyboard: [
+        [{ text: t('player.btn_back'), callback_data: 'pl:back' }],
+      ],
+    };
+
+    if (msg) {
+      try {
+        await withTelegramRetry(
+          () =>
+            ctx.telegram.callApi('editRichMessage', {
+              chat_id: msg.chat.id,
+              message_id: msg.message_id,
+              rich_message: { html: card.html, is_rtl: isRtl(lang) },
+              reply_markup: keyboard,
+            }),
+          { maxRetries: config.telegramMaxRetries }
+        );
+        return;
+      } catch (err) {
+        console.warn('[/player] editRichMessage failed:', err.message);
+        try {
+          await ctx.telegram.deleteMessage(msg.chat.id, msg.message_id);
+        } catch (_) {}
+      }
+    }
+
+    try {
+      return await withTelegramRetry(
+        () =>
+          ctx.telegram.callApi('sendRichMessage', {
+            chat_id: ctx.chat.id,
+            rich_message: { html: card.html, is_rtl: isRtl(lang) },
+            reply_markup: keyboard,
+          }),
+        { maxRetries: config.telegramMaxRetries }
+      );
+    } catch (richErr) {
+      return ctx.reply(card.text, {
+        parse_mode: 'HTML',
+        reply_markup: keyboard,
+        disable_web_page_preview: true,
+      });
+    }
+  } catch (err) {
+    console.error('[/player:pick]', err.message);
+    return ctx.reply(clashUserMessage(err, t, 'player.fetch_error'), {
+      parse_mode: 'HTML',
+    });
+  }
+}
+
+/** `pl:back` — rebuild the picker in the same message. */
+async function playerBackAction(ctx) {
+  const lang = ctx.lang || 'fa';
+  const t = ctx.t.bind(ctx);
+  try {
+    await ctx.answerCbQuery();
+    const msg = ctx.callbackQuery?.message;
+    if (!msg) return sendPicker(ctx, t, lang);
+
+    let members = await loadRoster();
+    if (!members.length) members = await loadRosterFromDb();
+    if (!members.length) {
+      return ctx.reply(t('player.picker_empty'), { parse_mode: 'HTML' });
+    }
+
+    try {
+      await withTelegramRetry(
+        () =>
+          ctx.telegram.callApi('editRichMessage', {
+            chat_id: msg.chat.id,
+            message_id: msg.message_id,
+            rich_message: {
+              html: buildPickerHtml(members, t, lang),
+              is_rtl: isRtl(lang),
+            },
+            reply_markup: buildKeyboard(members, lang),
+          }),
+        { maxRetries: config.telegramMaxRetries }
+      );
+      return;
+    } catch (err) {
+      console.warn('[/player] picker edit failed:', err.message);
+      return sendPicker(ctx, t, lang);
+    }
+  } catch (err) {
+    console.error('[/player:back]', err.message);
+    return ctx.reply(clashUserMessage(err, t, 'player.fetch_error'), {
+      parse_mode: 'HTML',
+    });
+  }
+}
+
 module.exports = async function playerCommand(ctx) {
   let loadingMsg = null;
   const lang = ctx.lang || 'fa';
@@ -189,7 +345,11 @@ module.exports = async function playerCommand(ctx) {
     }
 
     const raw = (ctx.message?.text || '').split(/\s+/).slice(1)[0];
-    if (!raw || !isValidTag(raw)) {
+    if (!raw) {
+      // No argument: show a button per clan member instead of a usage error.
+      return sendPicker(ctx, t, lang);
+    }
+    if (!isValidTag(raw)) {
       return ctx.reply(t('player.usage'), { parse_mode: 'HTML' });
     }
     const tag = formatTag(raw);
@@ -257,3 +417,6 @@ module.exports = async function playerCommand(ctx) {
 
 module.exports.buildPlayerHtml = buildPlayerHtml;
 module.exports.buildPlayerText = buildPlayerText;
+module.exports.renderCard = renderCard;
+module.exports.playerPickAction = playerPickAction;
+module.exports.playerBackAction = playerBackAction;

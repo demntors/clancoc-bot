@@ -35,6 +35,7 @@ const clanCommand = require('../commands/clan');
 const capitalCommand = require('../commands/capital');
 const { raidCommand } = capitalCommand;
 const playerCommand = require('../commands/player');
+const { playerPickAction, playerBackAction } = playerCommand;
 const reportCommand = require('../commands/report');
 const statusCommand = require('../commands/status');
 const testNotifyCommand = require('../commands/testnotify');
@@ -107,6 +108,8 @@ function createBot() {
   bot.command('capital', capitalCommand);
   bot.command('raid', raidCommand);
   bot.command('player', playerCommand);
+  bot.action(/^pl:[0-9A-Z]+$/, playerPickAction);
+  bot.action('pl:back', playerBackAction);
   bot.command('report', reportCommand);
   bot.command('status', statusCommand);
   bot.command('testnotify', testNotifyCommand);
