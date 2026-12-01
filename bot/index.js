@@ -34,6 +34,7 @@ const {
 const clanCommand = require('../commands/clan');
 const capitalCommand = require('../commands/capital');
 const { raidCommand } = capitalCommand;
+const playerCommand = require('../commands/player');
 const reportCommand = require('../commands/report');
 const statusCommand = require('../commands/status');
 const testNotifyCommand = require('../commands/testnotify');
@@ -105,6 +106,7 @@ function createBot() {
   bot.command('clan', clanCommand);
   bot.command('capital', capitalCommand);
   bot.command('raid', raidCommand);
+  bot.command('player', playerCommand);
   bot.command('report', reportCommand);
   bot.command('status', statusCommand);
   bot.command('testnotify', testNotifyCommand);
