@@ -116,7 +116,41 @@
     "cancelled": "Cancelled."
   },
   "help": {
-    "user": "📖 <b>How to use the bot</b>\n\nThis bot watches clan wars and Clan Capital, and posts alerts in the group.\n\n<b>⚔️ Wars</b>\n/war — Regular war status\n/cwl — CWL day status\n/clan — Clan profile\n\n<b>🏛 Capital</b>\n/capital — Capital Hall & districts\n/raid — Current/last Raid Weekend\n\n<b>🔗 Clash accounts</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 Reports & settings</b>\n/report — Monthly report\n/setting — Language & notifications (war, CWL, capital)\n/help — This guide",
-    "owner": "📖 <b>Owner help</b>\n\n<b>Member commands</b>\n/war /cwl /clan /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>Owner-only</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG"
+    "user": "📖 <b>How to use the bot</b>\n\nThis bot watches clan wars and Clan Capital, and posts alerts in the group.\n\n<b>⚔️ Wars</b>\n/war — Regular war status\n/cwl — CWL day status\n/clan — Clan profile\n/player #TAG — One player's war card\n\n<b>🏛 Capital</b>\n/capital — Capital Hall & districts\n/raid — Current/last Raid Weekend\n\n<b>🔗 Clash accounts</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 Reports & settings</b>\n/report — Monthly report\n/setting — Language & notifications (war, CWL, capital)\n/help — This guide",
+    "owner": "📖 <b>Owner help</b>\n\n<b>Member commands</b>\n/war /cwl /clan /player /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>Owner-only</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG"
+  },
+  "player": {
+    "usage": "📖 Usage:\n<code>/player #TAG</code>\nExample: <code>/player #2PP0JGV8Q</code>",
+    "no_data": "📭 No wars recorded yet for <code>{{tag}}</code>.\nThe card appears after this player takes part in a war.",
+    "fetch_error": "❌ Could not build the player card: {{message}}",
+    "title_record": "📊 Record",
+    "title_issues": "⚠️ Notes",
+    "title_form": "📈 Form",
+    "wars_played": "Wars",
+    "attacks": "Attacks",
+    "stars_total": "Stars",
+    "stars_per_attack": "Stars / attack",
+    "avg_destruction": "Avg destruction",
+    "defense": "Defense (stars/war)",
+    "th": "TH",
+    "level": "Lvl",
+    "trend_up": "above average",
+    "trend_down": "below average",
+    "trend_flat": "steady",
+    "recent_avg": "Last 3 wars average: {{stars}} ⭐",
+    "best_war": "Best war: {{stars}} ⭐ vs {{opponent}}",
+    "warn_missed": "⚠️ {{count}} unused attacks across {{wars}} wars",
+    "warn_zero": "⚠️ {{count}} wars with zero stars (attacked but scored nothing)",
+    "footnote": "Based on {{wars}} wars recorded by the bot",
+    "picker_title": "👥 Pick a player",
+    "picker_hint": "{{count}} members — tap one to open their war card.",
+    "picker_empty": "📭 No members found. If the clan just started, try again after the first war.",
+    "btn_back": "🔙 Back to list"
+  },
+  "rate": {
+    "player": "⏳ Too many /player requests.\nPlease try again in about <b>{{sec}}</b> seconds."
+  },
+  "loading": {
+    "player": "⏳ Building player card..."
   }
 }

@@ -116,7 +116,41 @@
     "cancelled": "لغو شد."
   },
   "help": {
-    "user": "📖 <b>راهنمای کار با ربات</b>\n\nاین ربات وار و پایتخت کلن را پایش می‌کند و اعلان‌ها را خودکار در گروه می‌فرستد.\n\n<b>⚔️ وار</b>\n/war — وضعیت وار معمولی\n/cwl — وضعیت لیگ کلن‌ها\n/clan — مشخصات کلن\n\n<b>🏛 پایتخت</b>\n/capital — وضعیت Capital Hall و منطقه‌ها\n/raid — وضعیت Raid Weekend فعلی/آخر\n\n<b>🔗 اکانت کلش</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 گزارش و تنظیمات</b>\n/report — گزارش ماهانه\n/setting — زبان و اعلان‌ها (وار، CWL، کپیتال)\n/help — همین راهنما",
-    "owner": "📖 <b>راهنمای مالک ربات</b>\n\n<b>دستورات اعضا</b>\n/war /cwl /clan /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>فقط مالک</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG"
+    "user": "📖 <b>راهنمای کار با ربات</b>\n\nاین ربات وار و پایتخت کلن را پایش می‌کند و اعلان‌ها را خودکار در گروه می‌فرستد.\n\n<b>⚔️ وار</b>\n/war — وضعیت وار معمولی\n/cwl — وضعیت لیگ کلن‌ها\n/clan — مشخصات کلن\n/player #TAG — کارت عملکرد یک بازیکن\n\n<b>🏛 پایتخت</b>\n/capital — وضعیت Capital Hall و منطقه‌ها\n/raid — وضعیت Raid Weekend فعلی/آخر\n\n<b>🔗 اکانت کلش</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 گزارش و تنظیمات</b>\n/report — گزارش ماهانه\n/setting — زبان و اعلان‌ها (وار، CWL، کپیتال)\n/help — همین راهنما",
+    "owner": "📖 <b>راهنمای مالک ربات</b>\n\n<b>دستورات اعضا</b>\n/war /cwl /clan /player /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>فقط مالک</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG"
+  },
+  "player": {
+    "usage": "📖 نحوه استفاده:\n<code>/player #TAG</code>\nمثال: <code>/player #2PP0JGV8Q</code>",
+    "no_data": "📭 برای <code>{{tag}}</code> هنوز جنگی ثبت نشده.\nبعد از اولین جنگی که این بازیکن در آن شرکت کند، کارت ساخته می‌شود.",
+    "fetch_error": "❌ خطا در ساخت کارت بازیکن: {{message}}",
+    "title_record": "📊 کارنامه",
+    "title_issues": "⚠️ نکات",
+    "title_form": "📈 روند",
+    "wars_played": "جنگ‌ها",
+    "attacks": "حمله‌ها",
+    "stars_total": "ستاره",
+    "stars_per_attack": "ستاره / حمله",
+    "avg_destruction": "میانگین تخریب",
+    "defense": "دفاع (ستاره/جنگ)",
+    "th": "TH",
+    "level": "لول",
+    "trend_up": "بهتر از میانگین",
+    "trend_down": "ضعیف‌تر از میانگین",
+    "trend_flat": "ثابت",
+    "recent_avg": "میانگین ۳ جنگ اخیر: {{stars}} ⭐",
+    "best_war": "بهترین جنگ: {{stars}} ⭐ مقابل {{opponent}}",
+    "warn_missed": "⚠️ {{count}} حمله استفاده نشده در {{wars}} جنگ",
+    "warn_zero": "⚠️ {{count}} جنگ بدون ستاره (حمله شده ولی صفر ستاره)",
+    "footnote": "بر اساس {{wars}} جنگ ثبت‌شده در ربات",
+    "picker_title": "👥 یک بازیکن انتخاب کنید",
+    "picker_hint": "{{count}} عضو — روی هر کدام بزنید تا کارت عملکردش باز شود.",
+    "picker_empty": "📭 عضوی پیدا نشد. اگه کلن تازه شروع کرده، بعد از اولین جنگ دوباره امتحان کنید.",
+    "btn_back": "🔙 بازگشت به لیست"
+  },
+  "rate": {
+    "player": "⏳ تعداد درخواست‌های /player زیاد است.\nلطفاً حدود <b>{{sec}}</b> ثانیه دیگر تلاش کنید."
+  },
+  "loading": {
+    "player": "⏳ در حال ساخت کارت بازیکن..."
   }
 }
