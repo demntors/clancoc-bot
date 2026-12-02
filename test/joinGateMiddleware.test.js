@@ -219,6 +219,71 @@ test('the recheck handler itself is not owner-gated', async () => {
   assert.ok(said.includes('joingate.recheck_done'), said);
 });
 
+/**
+ * The reported bug: the owner's "check my membership" button worked once, then
+ * the second tap threw
+ *
+ *   400: Bad Request: message is not modified: specified new message content
+ *   and reply markup are exactly the same as a current content and reply
+ *   markup of the message
+ *
+ * Telegram raises that whenever the panel text and keyboard are unchanged —
+ * which is exactly what happens when you tap the same button twice without
+ * changing anything. It is not a failure, and it must not escape to the global
+ * error handler (which logs a red error and replies "something went wrong").
+ */
+test('tapping "check membership" twice does not throw or duplicate the panel', async () => {
+  await configure({ enabled: true, chats: [chat({ title: 'MyChannel' })] });
+  const joingate = require('../commands/joingate');
+
+  const ctx = makeCtx({
+    userId: OWNER,
+    callbackData: 'jg:check',
+    telegram: { callApi: async () => ({ status: 'member' }) },
+  });
+  // First tap: Telegram edits the message normally.
+  ctx.editMessageText = async (msg, opts) => {
+    ctx.calls.edit.push({ msg, opts });
+  };
+
+  await joingate.joingateAction(ctx);
+  assert.equal(ctx.calls.edit.length, 1, 'first tap edits the panel');
+
+  // Second tap: identical text and keyboard, so Telegram refuses the edit the
+  // way telegraf surfaces it — a thrown error with a description.
+  ctx.editMessageText = async () => {
+    const err = new Error(
+      '400: Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message'
+    );
+    err.description = err.message;
+    throw err;
+  };
+
+  // Must not throw.
+  await joingate.joingateAction(ctx);
+
+  // Must not spam a duplicate panel either — the screen already says it.
+  assert.equal(ctx.calls.reply.length, 0, 'no duplicate panel on a no-op edit');
+});
+
+test('a genuine edit failure still falls back to a reply', async () => {
+  await configure({ enabled: true, chats: [chat()] });
+  const joingate = require('../commands/joingate');
+  const ctx = makeCtx({
+    userId: OWNER,
+    callbackData: 'jg:check',
+    telegram: { callApi: async () => ({ status: 'member' }) },
+  });
+  ctx.editMessageText = async () => {
+    const err = new Error('400: Bad Request: message to edit not found');
+    err.description = err.message;
+    throw err;
+  };
+
+  await joingate.joingateAction(ctx);
+  assert.equal(ctx.calls.reply.length, 1, 'the user must still see the result');
+});
+
 test('cleanup', () => {
   fs.rmSync(TMP, { recursive: true, force: true });
 });

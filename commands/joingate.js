@@ -26,6 +26,7 @@ const {
   SOFT_CHAT_LIMIT,
 } = require('../services/joinGateService');
 const { escapeHtml } = require('../utils/helpers');
+const { isNotModifiedError } = require('../utils/telegramSafe');
 
 function isOwner(userId) {
   return userId != null && Number(userId) === Number(config.ownerTelegramId);
@@ -123,9 +124,7 @@ async function sendPanel(ctx, { edit = false } = {}) {
   const opts = { parse_mode: 'HTML', reply_markup: keyboard, disable_web_page_preview: true };
 
   if (edit && ctx.callbackQuery?.message) {
-    try {
-      return await ctx.editMessageText(text, opts);
-    } catch (_) {}
+    return safeEdit(ctx, text, { reply_markup: keyboard });
   }
   return ctx.reply(text, opts);
 }
@@ -304,7 +303,16 @@ async function recheckForUser(ctx, t) {
   );
 }
 
-/** editMessageText throws when the content did not change; reply instead. */
+/**
+ * Edit a panel message, tolerating the two ways Telegram can refuse.
+ *
+ * 400 "message is not modified" means the screen already shows exactly what we
+ * were about to write — the desired end state. Replying with the same content
+ * would duplicate the panel, so this is a clean no-op.
+ *
+ * Any other failure (message too old, deleted, no text) falls back to a fresh
+ * reply so the owner is never left staring at a dead panel.
+ */
 async function safeEdit(ctx, text, extra = {}) {
   const opts = {
     parse_mode: 'HTML',
@@ -313,7 +321,8 @@ async function safeEdit(ctx, text, extra = {}) {
   };
   try {
     return await ctx.editMessageText(text, opts);
-  } catch (_) {
+  } catch (err) {
+    if (isNotModifiedError(err)) return undefined;
     return ctx.reply(text, opts);
   }
 }
@@ -361,41 +370,31 @@ async function joingateAction(ctx) {
 
   if (data === 'jg:add') {
     pending.set(ctx.from.id, 'add');
-    return ctx.editMessageText(t('joingate.add_prompt'), {
-      parse_mode: 'HTML',
+    return safeEdit(ctx, t('joingate.add_prompt'), {
       reply_markup: addKeyboard(ctx),
-      disable_web_page_preview: true,
     });
   }
 
   if (data === 'jg:remove') {
     const state = readState();
     if (!state.chats.length) return sendPanel(ctx, { edit: true });
-    return ctx.editMessageText(t('joingate.remove_prompt'), {
-      parse_mode: 'HTML',
+    return safeEdit(ctx, t('joingate.remove_prompt'), {
       reply_markup: removeKeyboard(ctx, state),
-      disable_web_page_preview: true,
     });
   }
 
   if (data.startsWith('jg:del:')) {
     const chatId = data.slice('jg:del:'.length);
     const next = await removeChat(ctx, chatId);
-    return ctx.editMessageText(
-      `${t('joingate.removed')}\n\n${stateText(ctx, next)}`,
-      {
-        parse_mode: 'HTML',
-        reply_markup: mainKeyboard(ctx, next),
-        disable_web_page_preview: true,
-      }
-    );
+    return safeEdit(ctx, `${t('joingate.removed')}\n\n${stateText(ctx, next)}`, {
+      reply_markup: mainKeyboard(ctx, next),
+    });
   }
 
   if (data === 'jg:check') {
     const state = readState();
     if (!state.chats.length) {
-      return ctx.editMessageText(t('joingate.empty'), {
-        parse_mode: 'HTML',
+      return safeEdit(ctx, t('joingate.empty'), {
         reply_markup: mainKeyboard(ctx, state),
       });
     }
@@ -412,10 +411,8 @@ async function joingateAction(ctx) {
       lines.push('');
       lines.push(t('joingate.check_errors', { count: result.errors.length }));
     }
-    return ctx.editMessageText(lines.join('\n'), {
-      parse_mode: 'HTML',
+    return safeEdit(ctx, lines.join('\n'), {
       reply_markup: mainKeyboard(ctx, state),
-      disable_web_page_preview: true,
     });
   }
 
