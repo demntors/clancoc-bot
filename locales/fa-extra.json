@@ -117,7 +117,7 @@
   },
   "help": {
     "user": "📖 <b>راهنمای کار با ربات</b>\n\nاین ربات وار و پایتخت کلن را پایش می‌کند و اعلان‌ها را خودکار در گروه می‌فرستد.\n\n<b>⚔️ وار</b>\n/war — وضعیت وار معمولی\n/cwl — وضعیت لیگ کلن‌ها\n/clan — مشخصات کلن\n/player #TAG — کارت عملکرد یک بازیکن\n\n<b>🏛 پایتخت</b>\n/capital — وضعیت Capital Hall و منطقه‌ها\n/raid — وضعیت Raid Weekend فعلی/آخر\n\n<b>🔗 اکانت کلش</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 گزارش و تنظیمات</b>\n/report — گزارش ماهانه\n/setting — زبان و اعلان‌ها (وار، CWL، کپیتال)\n/help — همین راهنما",
-    "owner": "📖 <b>راهنمای مالک ربات</b>\n\n<b>دستورات اعضا</b>\n/war /cwl /clan /player /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>فقط مالک</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG"
+    "owner": "📖 <b>راهنمای مالک ربات</b>\n\n<b>دستورات اعضا</b>\n/war /cwl /clan /player /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>فقط مالک</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG\n/joingate — جوین اجباری"
   },
   "player": {
     "usage": "📖 نحوه استفاده:\n<code>/player #TAG</code>\nمثال: <code>/player #2PP0JGV8Q</code>",
@@ -153,5 +153,33 @@
   },
   "loading": {
     "player": "⏳ در حال ساخت کارت بازیکن..."
+  },
+  "joingate": {
+    "owner_only": "⛔ این دستور فقط برای مالک ربات است.",
+    "status_on": "🔒 <b>جوین اجباری: فعال</b>",
+    "status_off": "🔓 <b>جوین اجباری: غیرفعال</b>",
+    "empty": "هنوز هیچ گروه یا کانالی اضافه نشده.\nتا وقتی چیزی اضافه نکنید، این قابلیت کاری نمی‌کند.",
+    "list_title": "<b>گروه/کانال‌های لازم:</b>",
+    "too_many": "⚠️ بیش از {{limit}} مورد اضافه شده — هر پیام باید همه را چک کند و ممکن است کند شود.",
+    "btn_enable": "🔒 فعال کردن",
+    "btn_disable": "🔓 غیرفعال کردن",
+    "btn_add": "➕ افزودن گروه/کانال",
+    "btn_remove": "🗑 حذف",
+    "btn_check": "🔄 بررسی عضویت من",
+    "btn_back": "🔙 بازگشت",
+    "add_prompt": "📨 <b>افزودن گروه یا کانال</b>\n\nیکی از این سه راه:\n\n<b>۱.</b> یک پیام از آن گروه/کانال را <b>فوروارد</b> کنید (ساده‌ترین راه)\n<b>۲.</b> یوزرنیم عمومی: <code>@mychannel</code>\n<b>۳.</b> آیدی عددی: <code>-1001234567890</code>\n\n⚠️ ربات باید <b>ادمین</b> آن گروه/کانال باشد، وگرنه نمی‌تواند عضویت را چک کند.",
+    "remove_prompt": "🗑 کدام مورد حذف شود؟",
+    "removed": "✅ حذف شد.",
+    "added": "✅ <b>{{title}}</b> اضافه شد.",
+    "already_added": "ℹ️ <b>{{title}}</b> از قبل در لیست بود.",
+    "check_title": "<b>وضعیت عضویت شما:</b>",
+    "check_errors": "⚠️ {{count}} مورد قابل بررسی نبود (ربات احتمالاً ادمین نیست).",
+    "blocked": "🔒 برای استفاده از ربات اول باید عضو این‌ها شوید:\n\n{{chats}}\n\nبعد از عضویت، دکمه‌ی «عضو شدم» را بزنید.",
+    "recheck_done": "✅ عضویت شما تأیید شد.",
+    "recheck_fail": "❌ هنوز عضو همه‌ی موارد نیستید.",
+    "err_not_found": "❌ چنین گروه/کانالی پیدا نشد. مطمئن شوید ربات عضو آن است.",
+    "err_no_rights": "❌ ربات به لیست اعضای این گروه/کانال دسترسی ندارد.\nربات را <b>ادمین</b> کنید و دوباره امتحان کنید.",
+    "err_not_a_chat": "❌ این یک گروه یا کانال نیست.",
+    "err_generic": "❌ خطا: {{message}}"
   }
 }
