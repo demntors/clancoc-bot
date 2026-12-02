@@ -22,7 +22,7 @@
  *    misconfigured the gate.
  */
 const config = require('../config');
-const { readState } = require('./joinGateStore');
+const { readState, readStateFresh, prime } = require('./joinGateStore');
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const NEGATIVE_TTL_MS = 30 * 1000;
@@ -65,6 +65,16 @@ function getState() {
 function isEnabled() {
   const state = readState();
   return Boolean(state.enabled) && state.chats.length > 0;
+}
+
+/**
+ * Re-read the config from the DB before a check. A single indexed row read is
+ * cheaper than a wrong gate, and it means a chat added or removed from another
+ * instance (or a title change) takes effect on the next update instead of
+ * waiting for the file cache to go stale.
+ */
+async function refreshState() {
+  return readStateFresh();
 }
 
 /**
@@ -126,10 +136,17 @@ async function checkMembership(telegram, userId, chats) {
   return { ok: failed.length === 0, failed, errors };
 }
 
+/**
+ * Numbered list with the chat kind and, when public, its @username — "test"
+ * alone does not tell the user whether they are missing a channel or a group.
+ */
 function buildGateMessage(failedChats, t) {
-  return t('joingate.blocked', {
-    chats: failedChats.map((c) => c.title).join('، '),
+  const lines = failedChats.map((c, i) => {
+    const kind = c.type === 'channel' ? t('joingate.kind_channel') : t('joingate.kind_group');
+    const handle = c.username ? ` — @${c.username}` : '';
+    return `${i + 1}. ${kind} ${c.title}${handle}`;
   });
+  return t('joingate.blocked', { chats: lines.join('\n') });
 }
 
 /**
@@ -137,17 +154,23 @@ function buildGateMessage(failedChats, t) {
  * link when known, otherwise the stored invite link. Chats with neither are
  * listed as text only — the user still sees which one is missing.
  */
-function buildGateKeyboard(failedChats) {
+function buildGateKeyboard(failedChats, t) {
   const rows = [];
   for (const chat of failedChats) {
     const url = chat.username
       ? `https://t.me/${chat.username}`
       : chat.inviteLink || null;
     if (!url) continue;
-    rows.push([{ text: chat.title.slice(0, 60), url }]);
+    const kind = chat.type === 'channel' ? '📢' : '👥';
+    rows.push([
+      { text: `${kind} ${chat.title.slice(0, 50)}`, url, style: 'primary' },
+    ]);
   }
   if (!rows.length) return undefined;
-  rows.push([{ text: '✅ عضو شدم', callback_data: 'jg:recheck' }]);
+  // Localised through t, not a hardcoded Persian string — the gate is shown to
+  // users whose language may be English.
+  const label = t ? t('joingate.btn_joined') : 'I joined';
+  rows.push([{ text: `✅ ${label}`, callback_data: 'jg:recheck', style: 'success' }]);
   return { inline_keyboard: rows };
 }
 
@@ -156,6 +179,8 @@ function isOwner(userId) {
 }
 
 module.exports = {
+  prime,
+  refreshState,
   CACHE_TTL_MS,
   NEGATIVE_TTL_MS,
   SOFT_CHAT_LIMIT,

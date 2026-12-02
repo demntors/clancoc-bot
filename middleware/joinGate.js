@@ -26,7 +26,13 @@ module.exports = async function joinGateMiddleware(ctx, next) {
   if (/^\/joingate\b/i.test(text)) return next();
   if (ctx.callbackQuery?.data === 'jg:recheck') return next();
 
-  const { chats } = getState();
+  // readState() is synchronous and served from memory (30s TTL) — this runs on
+  // every update, so a DB round-trip here would be paid by every message. The
+  // DB is loaded once at boot via prime() and written on every config change.
+  const state = getState();
+  const chats = state.chats;
+  if (!state.enabled || !chats.length) return next();
+
   let result;
   try {
     result = await checkMembership(ctx.telegram, userId, chats);
@@ -41,7 +47,7 @@ module.exports = async function joinGateMiddleware(ctx, next) {
 
   const t = ctx.t.bind(ctx);
   const message = buildGateMessage(result.failed, t);
-  const keyboard = buildGateKeyboard(result.failed);
+  const keyboard = buildGateKeyboard(result.failed, t);
 
   if (ctx.callbackQuery) {
     try {

@@ -14,6 +14,9 @@ const path = require('path');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'jg-'));
 process.env.DATA_DIR = TMP;
 
+// The store now writes through to Postgres. Stub the db module before it is
+// required so these tests stay offline; the file cache is still exercised.
+require('./fake-db');
 const store = require('../services/joinGateStore');
 const gate = require('../services/joinGateService');
 
@@ -52,8 +55,8 @@ test('store drops an invite link that is not a t.me url', () => {
   );
 });
 
-test('writing the same chat twice keeps one entry', () => {
-  const s = store.writeState({
+test('writing the same chat twice keeps one entry', async () => {
+  const s = await store.writeState({
     enabled: true,
     chats: [chat(), chat({ title: 'Renamed' })],
     updatedBy: 1,
@@ -64,6 +67,7 @@ test('writing the same chat twice keeps one entry', () => {
 
 test('a missing state file reads as disabled with no chats', () => {
   fs.rmSync(store.FILE_PATH, { force: true });
+  store.clearMem();
   const s = store.readState();
   assert.equal(s.enabled, false);
   assert.deepEqual(s.chats, []);
@@ -71,17 +75,21 @@ test('a missing state file reads as disabled with no chats', () => {
 
 test('a corrupt state file degrades to disabled instead of throwing', () => {
   fs.writeFileSync(store.FILE_PATH, '{not json', 'utf8');
+  store.clearMem();
   const s = store.readState();
   assert.equal(s.enabled, false);
   assert.deepEqual(s.chats, []);
 });
 
-test('the gate is inert when enabled but nothing is configured', () => {
-  store.writeState({ enabled: true, chats: [] });
+test('the gate is inert when enabled but nothing is configured', async () => {
+  await store.writeState({ enabled: true, chats: [] });
+  store.clearMem();
   assert.equal(gate.isEnabled(), false, 'enabled with no chats must not block');
-  store.writeState({ enabled: false, chats: [chat()] });
+  await store.writeState({ enabled: false, chats: [chat()] });
+  store.clearMem();
   assert.equal(gate.isEnabled(), false, 'chats with the gate off must not block');
-  store.writeState({ enabled: true, chats: [chat()] });
+  await store.writeState({ enabled: true, chats: [chat()] });
+  store.clearMem();
   assert.equal(gate.isEnabled(), true);
 });
 
@@ -197,11 +205,12 @@ test('the negative cache expires much sooner than the positive one', () => {
 });
 
 test('the gate keyboard links public chats and skips ones it cannot link', () => {
+  const t = (k) => (k === 'joingate.btn_joined' ? 'I joined' : k);
   const kb = gate.buildGateKeyboard([
     chat({ id: '-1', title: 'Public', username: 'pub', inviteLink: null }),
     chat({ id: '-2', title: 'Private', username: null, inviteLink: 'https://t.me/+xyz' }),
     chat({ id: '-3', title: 'Unlinkable', username: null, inviteLink: null }),
-  ]);
+  ], t);
   const urls = kb.inline_keyboard.flat().map((b) => b.url).filter(Boolean);
   assert.deepEqual(urls, ['https://t.me/pub', 'https://t.me/+xyz']);
   assert.ok(
@@ -211,20 +220,42 @@ test('the gate keyboard links public chats and skips ones it cannot link', () =>
 });
 
 test('no linkable chats means no keyboard at all', () => {
-  const kb = gate.buildGateKeyboard([
-    chat({ username: null, inviteLink: null }),
-  ]);
+  const kb = gate.buildGateKeyboard(
+    [chat({ username: null, inviteLink: null })],
+    (k) => k
+  );
   assert.equal(kb, undefined);
 });
 
-test('the blocked message lists every missing chat', () => {
-  const t = (key, params) => `${key}|${params.chats}`;
+test('the blocked message numbers each chat and names its kind', () => {
+  const t = (key, params = {}) =>
+    key === 'joingate.blocked'
+      ? params.chats
+      : key === 'joingate.kind_channel'
+        ? 'Channel'
+        : key === 'joingate.kind_group'
+          ? 'Group'
+          : key;
+
   const msg = gate.buildGateMessage(
-    [chat({ title: 'A' }), chat({ title: 'B' })],
+    [
+      chat({ id: '-1', title: 'Alpha', type: 'channel' }),
+      chat({ id: '-2', title: 'Beta', type: 'group' }),
+    ],
     t
   );
-  assert.ok(msg.includes('A'));
-  assert.ok(msg.includes('B'));
+  assert.ok(msg.includes('1. Channel Alpha'));
+  assert.ok(msg.includes('2. Group Beta'));
+});
+
+test('a public chat shows its @username so the user can find it', () => {
+  const t = (key, params = {}) =>
+    key === 'joingate.blocked' ? params.chats : key.split('.').pop();
+  const msg = gate.buildGateMessage(
+    [chat({ title: 'test', username: 'testchannel' })],
+    t
+  );
+  assert.ok(msg.includes('@testchannel'), msg);
 });
 
 test('cleanup', () => {

@@ -12,7 +12,12 @@
  * username. The bot must be an admin in that chat for getChat to succeed.
  */
 const config = require('../config');
-const { readState, writeState, normalizeChatId } = require('../services/joinGateStore');
+const {
+  readState,
+  readStateFresh,
+  writeState,
+  normalizeChatId,
+} = require('../services/joinGateStore');
 const {
   checkMembership,
   clearCache,
@@ -71,15 +76,20 @@ function mainKeyboard(ctx, state) {
       {
         text: state.enabled ? t('joingate.btn_disable') : t('joingate.btn_enable'),
         callback_data: 'jg:toggle',
+        style: state.enabled ? 'danger' : 'success',
       },
     ],
-    [{ text: t('joingate.btn_add'), callback_data: 'jg:add' }],
+    [{ text: t('joingate.btn_add'), callback_data: 'jg:add', style: 'primary' }],
   ];
 
   if (state.chats.length) {
-    rows.push([{ text: t('joingate.btn_remove'), callback_data: 'jg:remove' }]);
+    rows.push([
+      { text: t('joingate.btn_remove'), callback_data: 'jg:remove', style: 'danger' },
+    ]);
   }
-  rows.push([{ text: t('joingate.btn_check'), callback_data: 'jg:check' }]);
+  rows.push([
+    { text: t('joingate.btn_check'), callback_data: 'jg:check', style: 'primary' },
+  ]);
 
   return { inline_keyboard: rows };
 }
@@ -89,16 +99,19 @@ function removeKeyboard(ctx, state) {
     {
       text: `${i + 1}. ${c.title.slice(0, 40)}`,
       callback_data: `jg:del:${c.id}`,
+      style: 'danger',
     },
   ]);
-  rows.push([{ text: ctx.t('joingate.btn_back'), callback_data: 'jg:home' }]);
+  rows.push([
+    { text: ctx.t('joingate.btn_back'), callback_data: 'jg:home', style: 'primary' },
+  ]);
   return { inline_keyboard: rows };
 }
 
 function addKeyboard(ctx) {
   return {
     inline_keyboard: [
-      [{ text: ctx.t('joingate.btn_back'), callback_data: 'jg:home' }],
+      [{ text: ctx.t('joingate.btn_back'), callback_data: 'jg:home', style: 'primary' }],
     ],
   };
 }
@@ -180,7 +193,7 @@ async function addChat(ctx, chat) {
   if (state.chats.some((c) => c.id === chat.id)) {
     return { added: false, duplicate: true, state };
   }
-  const next = writeState({
+  const next = await writeState({
     ...state,
     chats: [...state.chats, chat],
     updatedBy: ctx.from?.id,
@@ -191,7 +204,7 @@ async function addChat(ctx, chat) {
 
 async function removeChat(ctx, chatId) {
   const state = readState();
-  const next = writeState({
+  const next = await writeState({
     ...state,
     chats: state.chats.filter((c) => c.id !== String(chatId)),
     updatedBy: ctx.from?.id,
@@ -265,44 +278,70 @@ async function joingateTextMessage(ctx, next) {
   });
 }
 
+/**
+ * "I joined" button — available to any user, not just the owner.
+ * Re-checks membership and either confirms or re-shows the gate.
+ */
+async function recheckForUser(ctx, t) {
+  const state = await readStateFresh();
+  if (!state.enabled || !state.chats.length) {
+    return safeEdit(ctx, t('joingate.recheck_done'));
+  }
+
+  clearCache();
+  const res = await checkMembership(ctx.telegram, ctx.from.id, state.chats);
+
+  if (res.ok) {
+    return safeEdit(ctx, t('joingate.recheck_done'), {
+      reply_markup: { inline_keyboard: [] },
+    });
+  }
+
+  return safeEdit(
+    ctx,
+    `${t('joingate.recheck_fail')}\n\n${buildGateMessage(res.failed, t)}`,
+    { reply_markup: buildGateKeyboard(res.failed) }
+  );
+}
+
+/** editMessageText throws when the content did not change; reply instead. */
+async function safeEdit(ctx, text, extra = {}) {
+  const opts = {
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+    ...extra,
+  };
+  try {
+    return await ctx.editMessageText(text, opts);
+  } catch (_) {
+    return ctx.reply(text, opts);
+  }
+}
+
 async function joingateAction(ctx) {
+  const data = ctx.callbackQuery?.data || '';
+  const t = ctx.t.bind(ctx);
+
+  // jg:recheck belongs to the *blocked user*, not the owner. It must be
+  // handled before the owner guard or every normal member tapping "I joined"
+  // gets "owner only" — which is exactly the bug that was reported.
+  if (data === 'jg:recheck') {
+    try {
+      await ctx.answerCbQuery();
+    } catch (_) {}
+    return recheckForUser(ctx, t);
+  }
+
   if (!isOwner(ctx.from?.id)) {
     try {
       await ctx.answerCbQuery();
     } catch (_) {}
-    return ctx.reply(ctx.t('joingate.owner_only'), { parse_mode: 'HTML' });
+    return ctx.reply(t('joingate.owner_only'), { parse_mode: 'HTML' });
   }
-
-  const data = ctx.callbackQuery?.data || '';
-  const t = ctx.t.bind(ctx);
 
   try {
     await ctx.answerCbQuery();
   } catch (_) {}
-
-  if (data === 'jg:recheck') {
-    const state = readState();
-    if (!state.enabled || !state.chats.length) {
-      return ctx.editMessageText(t('joingate.recheck_done'), {
-        parse_mode: 'HTML',
-      });
-    }
-    clearCache();
-    const res = await checkMembership(ctx.telegram, ctx.from.id, state.chats);
-    if (res.ok) {
-      return ctx.editMessageText(t('joingate.recheck_done'), {
-        parse_mode: 'HTML',
-      });
-    }
-    return ctx.editMessageText(
-      `${t('joingate.recheck_fail')}\n\n${buildGateMessage(res.failed, t)}`,
-      {
-        parse_mode: 'HTML',
-        reply_markup: buildGateKeyboard(res.failed),
-        disable_web_page_preview: true,
-      }
-    );
-  }
 
   if (data === 'jg:home' || data === 'jg:cancel') {
     pending.delete(ctx.from.id);
@@ -311,7 +350,7 @@ async function joingateAction(ctx) {
 
   if (data === 'jg:toggle') {
     const state = readState();
-    const next = writeState({
+    const next = await writeState({
       ...state,
       enabled: !state.enabled,
       updatedBy: ctx.from.id,
