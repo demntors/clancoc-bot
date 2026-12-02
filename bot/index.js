@@ -4,6 +4,7 @@ const { tgLog } = require('../utils/telegramLogger');
 const { upsertTelegramUser } = require('../services/linkService');
 const i18nContext = require('../middleware/i18nContext');
 const maintenanceMiddleware = require('../middleware/maintenance');
+const joinGateMiddleware = require('../middleware/joinGate');
 const { t } = require('../utils/i18n');
 const { isEnabled } = require('../services/maintenanceService');
 
@@ -43,6 +44,8 @@ const testLogCommand = require('../commands/testlog');
 const testwCommand = require('../commands/testw');
 const settingCommand = require('../commands/setting');
 const { settingAction } = settingCommand;
+const joingateCommand = require('../commands/joingate');
+const { joingateAction, joingateTextMessage } = joingateCommand;
 const maintenanceCommand = require('../commands/maintenance');
 const {
   maintenanceAction,
@@ -64,6 +67,7 @@ function createBot() {
   });
 
   bot.use(i18nContext);
+  bot.use(joinGateMiddleware);
   bot.use(maintenanceMiddleware);
 
   bot.start(startCommand);
@@ -79,6 +83,9 @@ function createBot() {
     settingAction
   );
 
+  bot.command('joingate', joingateCommand);
+  bot.action(/^jg:(home|cancel|toggle|add|remove|check|recheck)$/, joingateAction);
+  bot.action(/^jg:del:-?\d+$/, joingateAction);
   bot.command('maintenance', maintenanceCommand);
   bot.action(/^maint:(confirm|cancel|off):\d+$/, maintenanceAction);
   bot.action(/^maint:skip:(reason|endsAt):\d+$/, maintenanceAction);
@@ -112,6 +119,7 @@ function createBot() {
   bot.command('testw', testwCommand);
 
   // Maintenance text steps first, then link token handler
+  bot.on('text', joingateTextMessage);
   bot.on('text', maintenanceTextMessage);
   bot.on('text', linkTokenMessage);
 
