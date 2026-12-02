@@ -132,15 +132,19 @@ function buildPlayerSummary(rows, { clanWars = null } = {}) {
     list.length
       ? list.reduce((a, r) => a + (Number(r.stars) || 0), 0) / list.length
       : null;
-  const recentAvg = avgStars(recent);
-  const olderAvg = avgStars(older);
+  // Both groups need at least two wars: comparing the last three against a
+  // single war makes one outlier look like a baseline. A player with 4 wars
+  // used to get a trend verdict from a "previous" group of exactly 1 war,
+  // which flagged consistent 6-star players as declining.
+  const MIN_GROUP = 2;
+  const recentAvg = recent.length >= MIN_GROUP ? avgStars(recent) : null;
+  const olderAvg = older.length >= MIN_GROUP ? avgStars(older) : null;
 
-  let trend = 'flat';
+  let trend = 'unknown';
   if (recentAvg != null && olderAvg != null) {
+    trend = 'flat';
     if (recentAvg > olderAvg + 0.5) trend = 'up';
     else if (recentAvg < olderAvg - 0.5) trend = 'down';
-  } else if (recentAvg != null) {
-    trend = 'up';
   }
 
   const bestWar = rows.reduce(

@@ -100,12 +100,26 @@ test('the plain-text fallback stays valid HTML and keeps the tag', () => {
   assert.ok(!text.includes('<h2>'), 'fallback uses Telegram HTML, not rich HTML');
 });
 
+test('a trend verdict is withheld when there are too few wars', () => {
+  const s = summaryOf([row({ stars: 6 }), row({ stars: 6 }), row({ stars: 5 }), row({ stars: 5 })]);
+  const html = buildPlayerHtml(s, '#ABC123', null, tr);
+  assert.ok(html.includes(tr('player.trend_unknown')), 'should say not enough data');
+  assert.ok(!html.includes(tr('player.trend_down')), 'must not claim a decline');
+  assert.ok(!html.includes(tr('player.trend_up')), 'must not claim an improvement');
+});
+
+test('the recent average is still shown when the trend is unknown', () => {
+  const s = summaryOf([row({ stars: 6 }), row({ stars: 6 }), row({ stars: 5 }), row({ stars: 5 })]);
+  const html = buildPlayerHtml(s, '#ABC123', null, tr);
+  assert.ok(html.includes('5.67'), 'the 3-war average is still useful on its own');
+});
+
 test('every /player locale key exists in both languages', () => {
   const keys = [
     'usage', 'no_data', 'fetch_error', 'title_record', 'title_issues',
     'title_form', 'wars_played', 'attacks', 'stars_total', 'stars_per_attack',
     'avg_destruction', 'defense', 'th', 'level', 'trend_up', 'trend_down',
-    'trend_flat', 'recent_avg', 'best_war', 'warn_missed', 'warn_zero',
+    'trend_flat', 'trend_unknown', 'recent_avg', 'best_war', 'warn_missed', 'warn_zero',
     'footnote',
   ];
   for (const lng of ['fa', 'en']) {

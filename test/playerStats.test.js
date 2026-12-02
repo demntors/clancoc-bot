@@ -126,15 +126,44 @@ test('trend is flat inside the dead band', () => {
     row({ war_key: '2', stars: 4 }),
     row({ war_key: '3', stars: 4 }),
     row({ war_key: '4', stars: 4 }),
+    row({ war_key: '5', stars: 4 }),
+    row({ war_key: '6', stars: 4 }),
   ];
   assert.equal(buildPlayerSummary(rows).trend, 'flat');
 });
 
-test('trend needs at least four wars to compare against', () => {
-  const rows = [row({ stars: 5 }), row({ stars: 5 }), row({ stars: 5 })];
+test('too few wars yields no verdict rather than a guess', () => {
+  // 3 wars: nothing to compare the recent three against.
+  const three = [row({ stars: 5 }), row({ stars: 5 }), row({ stars: 5 })];
+  assert.equal(buildPlayerSummary(three).trend, 'unknown');
+  assert.equal(buildPlayerSummary(three).olderAvg, null);
+
+  // 4 wars: the "previous" group would be a single war — one outlier would
+  // masquerade as the baseline. This is the /player bug: a player scoring
+  // 6,6,5,5 was labelled "below average" because 6 alone was the baseline.
+  const four = [
+    row({ stars: 6 }),
+    row({ stars: 6 }),
+    row({ stars: 5 }),
+    row({ stars: 5 }),
+  ];
+  const s = buildPlayerSummary(four);
+  assert.equal(s.trend, 'unknown');
+  assert.equal(s.olderAvg, null, 'a single war is not a baseline');
+  assert.ok(Math.abs(s.recentAvg - 17 / 3) < 1e-9, 'raw average, rounded only for display');
+});
+
+test('five wars is the first count that can produce a verdict', () => {
+  const rows = [
+    row({ war_key: '1', stars: 6 }),
+    row({ war_key: '2', stars: 6 }),
+    row({ war_key: '3', stars: 6 }),
+    row({ war_key: '4', stars: 2 }),
+    row({ war_key: '5', stars: 2 }),
+  ];
   const s = buildPlayerSummary(rows);
-  assert.equal(s.trend, 'up', 'no older group -> cannot be below average');
-  assert.equal(s.olderAvg, null);
+  assert.equal(s.trend, 'up');
+  assert.equal(s.olderAvg, 2);
 });
 
 test('th level reports the most common value plus the range', () => {
