@@ -698,6 +698,15 @@ async function main() {
     await pool.query('SELECT 1');
     dbReady = true;
     console.log('[OK] Database connected');
+
+    // Load the force-join config from the DB into the in-process cache. The
+    // gate is checked on every update and reads memory, so this must happen
+    // before the bot starts polling.
+    try {
+      await require('./services/joinGateService').prime();
+    } catch (gateErr) {
+      console.warn('[WARN] join gate prime failed:', gateErr.message);
+    }
   } catch (err) {
     dbReady = false;
     console.error('[WARN] Database unavailable — starting in degraded mode');

@@ -180,6 +180,9 @@
     "err_not_found": "❌ Chat not found. Make sure the bot is a member there.",
     "err_no_rights": "❌ The bot cannot read this chat's member list.\nMake it an <b>admin</b> and try again.",
     "err_not_a_chat": "❌ That is not a group or channel.",
-    "err_generic": "❌ Error: {{message}}"
+    "err_generic": "❌ Error: {{message}}",
+    "kind_channel": "Channel",
+    "kind_group": "Group",
+    "btn_joined": "I joined"
   }
 }

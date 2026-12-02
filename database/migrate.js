@@ -138,6 +138,20 @@ CREATE INDEX IF NOT EXISTS idx_member_snapshots_player_at ON member_snapshots(pl
  * Drop all CHECK constraints on war_state, allow slots 1 and 2, insert CWL row.
  * Must run AFTER base SCHEMA and BEFORE any INSERT of id=2.
  */
+const JOIN_GATE = `
+-- Force-join gate config. Single row (id = 1).
+-- Postgres is the source of truth: the JSON cache file on disk is wiped by
+-- redeploys on ephemeral hosts, which silently disabled the gate.
+CREATE TABLE IF NOT EXISTS join_gate (
+  id INTEGER PRIMARY KEY DEFAULT 1,
+  enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  chats_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by BIGINT,
+  CONSTRAINT join_gate_single_row CHECK (id = 1)
+);
+`;
+
 const WAR_STATE_DUAL_SLOT = `
 ALTER TABLE war_state DROP CONSTRAINT IF EXISTS war_state_id_check;
 ALTER TABLE war_state DROP CONSTRAINT IF EXISTS war_state_id_slot;
@@ -174,6 +188,7 @@ async function migrate({ closePool = false } = {}) {
   try {
     await query(SCHEMA);
     await query(WAR_STATE_DUAL_SLOT);
+    await query(JOIN_GATE);
     console.log('[DB] Migrations completed successfully.');
   } catch (err) {
     console.error('[DB] Migration failed:', err.message);
