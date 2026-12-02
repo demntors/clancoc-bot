@@ -145,7 +145,8 @@
     "picker_title": "👥 Pick a player",
     "picker_hint": "{{count}} members — tap one to open their war card.",
     "picker_empty": "📭 No members found. If the clan just started, try again after the first war.",
-    "btn_back": "🔙 Back to list"
+    "btn_back": "🔙 Back to list",
+    "trend_unknown": "not enough wars to compare (needs at least 5)"
   },
   "rate": {
     "player": "⏳ Too many /player requests.\nPlease try again in about <b>{{sec}}</b> seconds."

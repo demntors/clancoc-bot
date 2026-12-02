@@ -47,6 +47,9 @@ function num(value, digits = 2) {
 function trendArrow(trend, t) {
   if (trend === 'up') return `📈 ${t('player.trend_up')}`;
   if (trend === 'down') return `📉 ${t('player.trend_down')}`;
+  // 'unknown' means too few wars on one side of the split to compare fairly —
+  // saying "steady" there would be a claim the data does not support.
+  if (trend === 'unknown') return `❔ ${t('player.trend_unknown')}`;
   return `➖ ${t('player.trend_flat')}`;
 }
 
