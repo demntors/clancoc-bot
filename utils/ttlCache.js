@@ -6,7 +6,10 @@ const store = new Map();
 function getCache(key) {
   const entry = store.get(key);
   if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
+  // `>=`, not `>`: with `>` a TTL of 0 or a clock that has not ticked yet
+  // serves a value that was written as already-expired. Cache misses are the
+  // safe direction; serving a stale value is not.
+  if (Date.now() >= entry.expiresAt) {
     store.delete(key);
     return null;
   }

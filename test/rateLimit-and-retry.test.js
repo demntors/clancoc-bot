@@ -49,31 +49,37 @@ test('one user exhausting a command does not block another user', () => {
   assert.equal(checkCommandLimit('user-b', cmd, OPTS).allowed, true);
 });
 
-test('the window slides: calls older than windowMs stop counting', async () => {
+test('the window slides: calls older than windowMs stop counting', () => {
   const user = 'slide-user';
   const cmd = 'clan';
   const opts = { limit: 2, windowMs: 40, isOwner: false };
+  // Drive a fake clock instead of sleeping. A real `setTimeout(60)` here has
+  // been observed taking 36 s on a loaded host, which pushed the hits out of
+  // the window and flipped `allowed` to true.
+  const t0 = 1_000_000;
 
-  assert.equal(checkCommandLimit(user, cmd, opts).allowed, true);
-  assert.equal(checkCommandLimit(user, cmd, opts).allowed, true);
-  assert.equal(checkCommandLimit(user, cmd, opts).allowed, false);
+  assert.equal(checkCommandLimit(user, cmd, opts, t0).allowed, true);
+  assert.equal(checkCommandLimit(user, cmd, opts, t0).allowed, true);
+  assert.equal(checkCommandLimit(user, cmd, opts, t0).allowed, false);
 
-  await new Promise((r) => setTimeout(r, 60));
-
-  assert.equal(checkCommandLimit(user, cmd, opts).allowed, true);
+  // Still inside the window at +39ms.
+  assert.equal(checkCommandLimit(user, cmd, opts, t0 + 39).allowed, false);
+  // Past it at +41ms.
+  assert.equal(checkCommandLimit(user, cmd, opts, t0 + 41).allowed, true);
 });
 
-test('retryAfterSec shrinks as the oldest hit ages out', async () => {
+test('retryAfterSec shrinks as the oldest hit ages out', () => {
   const user = 'retry-user';
   const cmd = 'war';
   const opts = { limit: 1, windowMs: 200, isOwner: false };
+  const t0 = 2_000_000;
 
-  checkCommandLimit(user, cmd, opts);
-  const blocked = checkCommandLimit(user, cmd, opts);
+  checkCommandLimit(user, cmd, opts, t0);
+  const blocked = checkCommandLimit(user, cmd, opts, t0);
   assert.equal(blocked.allowed, false);
+  assert.equal(blocked.retryAfterSec, 1); // 200ms remaining, rounded up
 
-  await new Promise((r) => setTimeout(r, 120));
-  const later = checkCommandLimit(user, cmd, opts);
+  const later = checkCommandLimit(user, cmd, opts, t0 + 120);
   assert.equal(later.allowed, false);
   assert.ok(
     later.retryAfterSec <= blocked.retryAfterSec,

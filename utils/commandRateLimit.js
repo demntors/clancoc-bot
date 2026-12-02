@@ -14,15 +14,16 @@ function prune(timestamps, windowMs, now) {
 }
 
 /**
+ * @param {number} [now] Override for the current time (ms). Tests pass a
+ *   fake clock so they never race a real window; production omits it.
  * @returns {{ allowed: boolean, remaining: number, retryAfterSec: number }}
  */
-function checkCommandLimit(userId, command, { limit, windowMs, isOwner }) {
+function checkCommandLimit(userId, command, { limit, windowMs, isOwner }, now = Date.now()) {
   if (isOwner) {
     return { allowed: true, remaining: limit, retryAfterSec: 0 };
   }
 
   const key = `${command}:${userId}`;
-  const now = Date.now();
   let list = hits.get(key) || [];
   list = prune(list, windowMs, now);
 
