@@ -18,6 +18,22 @@ const { isNotModifiedError } = require('../utils/telegramSafe');
 module.exports = async function joinGateMiddleware(ctx, next) {
   if (!isEnabled()) return next();
 
+  /**
+   * Only gate private chats.
+   *
+   * `ctx.reply()` sends to `ctx.chat.id`, so gating any other chat type posts
+   * the gate message *into that chat*. That is what happened when a user joined
+   * a channel: Telegram sends a `chat_member` update whose `chat` is the
+   * channel itself, the middleware ran on it like any other update, the earlier
+   * "not a member" answer was still in the negative cache (30 s), and the bot
+   * published "join this channel to use the bot" inside the channel.
+   *
+   * The gate exists to protect the bot's own commands, which are used in DM.
+   * A user posting in a group is already visible to that group, and a channel
+   * post has no user behind it at all.
+   */
+  if (ctx.chat?.type !== 'private') return next();
+
   const userId = ctx.from?.id;
   if (!userId) return next();
   if (isOwner(userId)) return next();

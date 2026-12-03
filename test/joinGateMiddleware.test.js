@@ -30,14 +30,16 @@ const chat = (over = {}) => ({
 });
 
 /** Minimal ctx with the fields the middleware touches. */
-function makeCtx({ userId = 555, text = '/war', telegram, callbackData } = {}) {
+function makeCtx({ userId = 555, text = '/war', telegram, callbackData, chatType = 'private', chatId } = {}) {
   const calls = { reply: [], edit: [], answered: 0 };
+  const id = chatId ?? (chatType === 'private' ? userId : -1001234567890);
   return {
     calls,
+    chat: { id, type: chatType },
     from: { id: userId },
     message: { text },
     callbackQuery: callbackData
-      ? { data: callbackData, message: { chat: { id: 1 }, message_id: 2 } }
+      ? { data: callbackData, message: { chat: { id, type: chatType }, message_id: 2 } }
       : undefined,
     telegram,
     t: (key, params) => `${key}|${params?.chats ?? ''}`,
@@ -282,6 +284,94 @@ test('a genuine edit failure still falls back to a reply', async () => {
 
   await joingate.joingateAction(ctx);
   assert.equal(ctx.calls.reply.length, 1, 'the user must still see the result');
+});
+
+/**
+ * The reported bug: joining the required channel made the bot post the gate
+ * message — the "join and tap I joined" text with its buttons — *into the
+ * channel itself*, in front of everyone.
+ *
+ * Cause: `ctx.reply()` sends to `ctx.chat.id`. A `chat_member` update carries
+ * the channel as its chat, so gating it published the gate there. The negative
+ * answer cached from an earlier DM made it fail, and the reply landed in the
+ * channel.
+ */
+test('a chat_member update in a channel never posts into that channel', async () => {
+  await configure({ enabled: true, chats: [chat({ title: 'test' })] });
+
+  // The real sequence: the user talks to the bot in DM first, is found not to
+  // be a member, and that "no" is cached for 30 s. Then they join the channel.
+  // Telegram's chat_member update arrives while the negative answer is still
+  // warm, so a gated update fails here and `ctx.reply` would publish the gate
+  // into the channel.
+  const dm = makeCtx({
+    chatType: 'private',
+    userId: 555,
+    text: '/start',
+    telegram: { callApi: async () => ({ status: 'left' }) },
+  });
+  await middleware(dm, async () => {});
+  assert.equal(dm.calls.reply.length, 1, 'the DM is gated (warms the cache)');
+
+  const join = makeCtx({
+    chatType: 'channel',
+    chatId: -1001234567890,
+    userId: 555,
+    telegram: { callApi: async () => ({ status: 'member' }) },
+  });
+  join.updateType = 'chat_member';
+  join.update = {
+    chat_member: {
+      chat: { id: -1001234567890, type: 'channel', title: 'test' },
+      from: { id: 555 },
+      old_chat_member: { user: { id: 555 }, status: 'left' },
+      new_chat_member: { user: { id: 555 }, status: 'member' },
+    },
+  };
+
+  let reached = false;
+  await middleware(join, async () => {
+    reached = true;
+  });
+
+  assert.equal(reached, true, 'a channel update must pass straight through');
+  assert.equal(join.calls.reply.length, 0, 'the gate must not be published');
+});
+
+test('a group message is passed through without a gate reply', async () => {
+  await configure({ enabled: true, chats: [chat({ title: 'test' })] });
+  const ctx = makeCtx({
+    chatType: 'supergroup',
+    chatId: -100999,
+    text: '/war',
+    telegram: { callApi: async () => ({ status: 'left' }) },
+  });
+
+  let reached = false;
+  await middleware(ctx, async () => {
+    reached = true;
+  });
+
+  assert.equal(reached, true);
+  assert.equal(ctx.calls.reply.length, 0, 'no gate spam in a group');
+});
+
+test('the gate still blocks in a private chat', async () => {
+  // The guard must not have been loosened into "never gate anything".
+  await configure({ enabled: true, chats: [chat({ title: 'test' })] });
+  const ctx = makeCtx({
+    chatType: 'private',
+    userId: 555,
+    telegram: { callApi: async () => ({ status: 'left' }) },
+  });
+
+  let reached = false;
+  await middleware(ctx, async () => {
+    reached = true;
+  });
+
+  assert.equal(reached, false, 'a non-member in DM must still be blocked');
+  assert.equal(ctx.calls.reply.length, 1);
 });
 
 test('cleanup', () => {
