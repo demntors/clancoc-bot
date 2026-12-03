@@ -1,8 +1,8 @@
 /**
- * /members — clan roster with tag, TH, link status, and current war roster flag.
+ * /members — clan roster with tag, TH, trophies, league, link, war flag.
  *
  * Sources:
- * - Clan API for the live member list (name, tag, TH, trophies)
+ * - Clan API memberList (name, tag, TH, trophies, league)
  * - user_accounts for Telegram link status (batch)
  * - Current regular war, else active CWL day, for "in war" tags
  */
@@ -65,11 +65,39 @@ async function getWarMemberTags() {
   return { tags, source };
 }
 
+/** Ladder league name from clan member payload (when API provides it). */
+function memberLeagueName(m) {
+  const name =
+    m?.league?.name ||
+    m?.leagueTier?.name ||
+    m?.legendStatistics?.legendTrophies != null
+      ? m?.league?.name || null
+      : null;
+  // Prefer explicit league object; empty string if unranked / missing
+  if (m?.league && typeof m.league === 'object') {
+    return m.league.name || null;
+  }
+  return name || null;
+}
+
+function memberTrophies(m) {
+  if (m == null) return null;
+  if (typeof m.trophies === 'number') return m.trophies;
+  if (m.trophies != null && m.trophies !== '') {
+    const n = Number(m.trophies);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function isLinked(tag, linksMap) {
+  return Boolean(tag && linksMap.has(tag) && (linksMap.get(tag) || []).length > 0);
+}
+
 function buildMembersHtml(members, linksMap, warTags, warSource, t) {
-  const linkedCount = members.filter((m) => {
-    const tag = normalizeTag(m.tag);
-    return tag && linksMap.has(tag) && (linksMap.get(tag) || []).length > 0;
-  }).length;
+  const linkedCount = members.filter((m) =>
+    isLinked(normalizeTag(m.tag), linksMap)
+  ).length;
   const inWarCount = members.filter((m) => {
     const tag = normalizeTag(m.tag);
     return tag && warTags.has(tag);
@@ -85,20 +113,26 @@ function buildMembersHtml(members, linksMap, warTags, warSource, t) {
   const rows = members
     .map((m) => {
       const tag = normalizeTag(m.tag);
-      const name =
-        escapeHtml(stripEmojis(m.name || tag || '—') || '—');
+      const name = escapeHtml(stripEmojis(m.name || tag || '—') || '—');
       const tagDisp = escapeHtml(formatTag(tag || m.tag || ''));
       const th = m.townHallLevel ?? m.townhallLevel ?? '—';
-      const linked =
-        tag && linksMap.has(tag) && (linksMap.get(tag) || []).length > 0
-          ? t('members.yes')
-          : t('members.no');
+      const cups = memberTrophies(m);
+      const cupsDisp = cups != null ? String(cups) : '—';
+      const league = memberLeagueName(m);
+      const leagueDisp = league
+        ? escapeHtml(league)
+        : escapeHtml(t('members.league_unknown'));
+      const linked = isLinked(tag, linksMap)
+        ? t('members.yes')
+        : t('members.no');
       const inWar =
         tag && warTags.has(tag) ? t('members.yes') : t('members.no');
       return `<tr>
         <td>${name}</td>
         <td><code>${tagDisp}</code></td>
         <td>${escapeHtml(String(th))}</td>
+        <td>${escapeHtml(cupsDisp)}</td>
+        <td>${leagueDisp}</td>
         <td>${linked}</td>
         <td>${inWar}</td>
       </tr>`;
@@ -118,6 +152,8 @@ function buildMembersHtml(members, linksMap, warTags, warSource, t) {
         <th>${t('members.col_name')}</th>
         <th>${t('members.col_tag')}</th>
         <th>${t('members.col_th')}</th>
+        <th>${t('members.col_trophies')}</th>
+        <th>${t('members.col_league')}</th>
         <th>${t('members.col_linked')}</th>
         <th>${t('members.col_in_war')}</th>
       </tr>
@@ -132,10 +168,8 @@ function buildMembersText(members, linksMap, warTags, warSource, t) {
   lines.push(
     t('members.summary', {
       total: members.length,
-      linked: members.filter((m) => {
-        const tag = normalizeTag(m.tag);
-        return tag && linksMap.has(tag) && (linksMap.get(tag) || []).length > 0;
-      }).length,
+      linked: members.filter((m) => isLinked(normalizeTag(m.tag), linksMap))
+        .length,
       inWar: members.filter((m) => {
         const tag = normalizeTag(m.tag);
         return tag && warTags.has(tag);
@@ -147,13 +181,14 @@ function buildMembersText(members, linksMap, warTags, warSource, t) {
     const tag = normalizeTag(m.tag);
     const name = escapeHtml(stripEmojis(m.name || tag || '—') || '—');
     const th = m.townHallLevel ?? m.townhallLevel ?? '—';
-    const linked =
-      tag && linksMap.has(tag) && (linksMap.get(tag) || []).length > 0
-        ? '✅'
-        : '❌';
+    const cups = memberTrophies(m);
+    const cupsDisp = cups != null ? String(cups) : '—';
+    const league = memberLeagueName(m);
+    const leagueDisp = league || t('members.league_unknown');
+    const linked = isLinked(tag, linksMap) ? '✅' : '❌';
     const inWar = tag && warTags.has(tag) ? '⚔️' : '—';
     lines.push(
-      `${name} <code>${escapeHtml(formatTag(tag || ''))}</code> TH${th} ${linked} ${inWar}`
+      `${name} <code>${escapeHtml(formatTag(tag || ''))}</code> TH${th} · ${cupsDisp} · ${escapeHtml(leagueDisp)} ${linked} ${inWar}`
     );
   }
   return lines.join('\n');
@@ -194,7 +229,7 @@ module.exports = async function membersCommand(ctx) {
       return ctx.reply(t('members.empty'), { parse_mode: 'HTML' });
     }
 
-    members.sort((a, b) => (b.trophies || 0) - (a.trophies || 0));
+    members.sort((a, b) => (memberTrophies(b) || 0) - (memberTrophies(a) || 0));
 
     const tags = members.map((m) => normalizeTag(m.tag)).filter(Boolean);
     let linksMap = new Map();
@@ -239,3 +274,5 @@ module.exports = async function membersCommand(ctx) {
 
 module.exports.buildMembersHtml = buildMembersHtml;
 module.exports.getWarMemberTags = getWarMemberTags;
+module.exports.memberLeagueName = memberLeagueName;
+module.exports.memberTrophies = memberTrophies;
