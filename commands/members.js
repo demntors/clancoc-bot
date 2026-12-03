@@ -2,7 +2,7 @@
  * /members — clan roster with tag, TH, trophies, league, link, war flag.
  *
  * Sources:
- * - Clan API memberList (name, tag, TH, trophies, league)
+ * - Clan API memberList (name, tag, TH, trophies, leagueTier)
  * - user_accounts for Telegram link status (batch)
  * - Current regular war, else active CWL day, for "in war" tags
  */
@@ -65,12 +65,20 @@ async function getWarMemberTags() {
   return { tags, source };
 }
 
-/** Ladder league name from clan member payload (API field `league.name`). */
+/**
+ * Ladder league name from clan member payload.
+ * Current CoC API uses `leagueTier`; older payloads may still send `league`.
+ */
 function memberLeagueName(m) {
-  if (m?.league && typeof m.league === 'object') {
-    const name = m.league.name;
-    if (name && String(name).trim()) return String(name).trim();
-  }
+  const tier =
+    m?.leagueTier && typeof m.leagueTier === 'object'
+      ? m.leagueTier
+      : m?.league && typeof m.league === 'object'
+        ? m.league
+        : null;
+  if (!tier) return null;
+  const name = tier.name;
+  if (name && String(name).trim()) return String(name).trim();
   return null;
 }
 
