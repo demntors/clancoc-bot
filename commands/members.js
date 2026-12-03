@@ -68,6 +68,7 @@ async function getWarMemberTags() {
 /**
  * Ladder league name from clan member payload.
  * Current CoC API uses `leagueTier`; older payloads may still send `league`.
+ * "Unranked" is treated as empty → UI shows —.
  */
 function memberLeagueName(m) {
   const tier =
@@ -78,8 +79,10 @@ function memberLeagueName(m) {
         : null;
   if (!tier) return null;
   const name = tier.name;
-  if (name && String(name).trim()) return String(name).trim();
-  return null;
+  if (!name || !String(name).trim()) return null;
+  const trimmed = String(name).trim();
+  if (/^unranked$/i.test(trimmed)) return null;
+  return trimmed;
 }
 
 function memberTrophies(m) {
