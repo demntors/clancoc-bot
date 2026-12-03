@@ -204,6 +204,92 @@ test('the negative cache expires much sooner than the positive one', () => {
   );
 });
 
+/**
+ * The reported bug: join -> confirmed -> leave, and the bot still lets them in.
+ *
+ * A positive answer was cached for 5 minutes and nothing invalidated it, so a
+ * user who left kept full access until the entry expired. Leaving produces no
+ * update the bot sees, so the only fixes are a short TTL and reacting to
+ * `chat_member`.
+ */
+test('a user who leaves is re-checked instead of served from cache', async () => {
+  gate.clearCache();
+  let member = true;
+  let calls = 0;
+  const tg = {
+    callApi: async () => {
+      calls += 1;
+      return { status: member ? 'member' : 'left' };
+    },
+  };
+
+  const joined = await gate.checkMembership(tg, 99, [chat()]);
+  assert.equal(joined.ok, true);
+  assert.equal(calls, 1);
+
+  // Second message: answered from cache, still allowed.
+  const again = await gate.checkMembership(tg, 99, [chat()]);
+  assert.equal(again.ok, true);
+  assert.equal(calls, 1, 'the positive answer is cached');
+
+  // The user leaves. Telegram tells us via chat_member; the cache must drop.
+  gate.handleChatMemberUpdate({
+    chat: { id: Number(chat().id) },
+    new_chat_member: { user: { id: 99 }, status: 'left' },
+  });
+
+  member = false;
+  const afterLeave = await gate.checkMembership(tg, 99, [chat()]);
+  assert.equal(afterLeave.ok, false, 'a user who left must be blocked');
+  assert.equal(calls, 2, 'the leave forced a real API call');
+});
+
+test('the positive cache is short enough that a missed update is bounded', () => {
+  // Not the primary defence (chat_member is), but it caps the damage when the
+  // bot is not an admin in the chat and never receives the leave update.
+  assert.ok(
+    gate.POSITIVE_TTL_MS <= 60 * 1000,
+    `a positive answer must not live for minutes, got ${gate.POSITIVE_TTL_MS}ms`
+  );
+  assert.ok(gate.POSITIVE_TTL_MS < gate.CACHE_TTL_MS);
+});
+
+test('handleChatMemberUpdate ignores malformed updates', () => {
+  assert.equal(gate.handleChatMemberUpdate(null), false);
+  assert.equal(gate.handleChatMemberUpdate({}), false);
+  assert.equal(gate.handleChatMemberUpdate({ chat: { id: 1 } }), false);
+  assert.equal(
+    gate.handleChatMemberUpdate({ new_chat_member: { user: { id: 5 } } }),
+    false
+  );
+  assert.equal(
+    gate.handleChatMemberUpdate({
+      chat: { id: -100 },
+      new_chat_member: { user: { id: 5 }, status: 'left' },
+    }),
+    true
+  );
+});
+
+test('invalidateUser only drops that user, not everyone', async () => {
+  gate.clearCache();
+  let calls = 0;
+  const tg = {
+    callApi: async () => {
+      calls += 1;
+      return { status: 'member' };
+    },
+  };
+  await gate.checkMembership(tg, 1, [chat()]);
+  await gate.checkMembership(tg, 2, [chat()]);
+  assert.equal(calls, 2);
+
+  gate.invalidateUser(1);
+  await gate.checkMembership(tg, 1, [chat()]); // re-checked
+  await gate.checkMembership(tg, 2, [chat()]); // still cached
+  assert.equal(calls, 3);
+});
+
 test('the gate keyboard links public chats and skips ones it cannot link', () => {
   const t = (k) => (k === 'joingate.btn_joined' ? 'I joined' : k);
   const kb = gate.buildGateKeyboard([
