@@ -116,7 +116,7 @@
     "cancelled": "لغو شد."
   },
   "help": {
-    "user": "📖 <b>راهنمای کار با ربات</b>\n\nاین ربات وار و پایتخت کلن را پایش می‌کند و اعلان‌ها را خودکار در گروه می‌فرستد.\n\n<b>⚔️ وار</b>\n/war — وضعیت وار معمولی\n/cwl — وضعیت لیگ کلن‌ها\n/clan — مشخصات کلن\n/members — لیست اعضا (تگ، TH، لینک، وار)\n/player #TAG — کارت عملکرد یک بازیکن\n\n<b>🏛 پایتخت</b>\n/capital — وضعیت Capital Hall و منطقه‌ها\n/raid — وضعیت Raid Weekend فعلی/آخر\n\n<b>🔗 اکانت کلش</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 گزارش و تنظیمات</b>\n/report — گزارش ماهانه\n/setting — زبان و اعلان‌ها (وار، CWL، کپیتال)\n/help — همین راهنما",
+    "user": "📖 <b>راهنمای کار با ربات</b>\n\nاین ربات وار و پایتخت کلن را پایش می‌کند و اعلان‌ها را خودکار در گروه می‌فرستد.\n\n<b>⚔️ وار</b>\n/war — وضعیت وار معمولی\n/cwl — وضعیت لیگ کلن‌ها\n/clan — مشخصات کلن\n/members — لیست اعضا (تگ، TH، کاپ، لیگ، لینک، وار)\n/player #TAG — کارت عملکرد یک بازیکن\n\n<b>🏛 پایتخت</b>\n/capital — وضعیت Capital Hall و منطقه‌ها\n/raid — وضعیت Raid Weekend فعلی/آخر\n\n<b>🔗 اکانت کلش</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 گزارش و تنظیمات</b>\n/report — گزارش ماهانه\n/setting — زبان و اعلان‌ها (وار، CWL، کپیتال)\n/help — همین راهنما",
     "owner": "📖 <b>راهنمای مالک ربات</b>\n\n<b>دستورات اعضا</b>\n/war /cwl /clan /members /player /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>فقط مالک</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG\n/joingate — جوین اجباری"
   },
   "player": {
@@ -154,10 +154,13 @@
     "col_name": "نام",
     "col_tag": "تگ",
     "col_th": "TH",
+    "col_trophies": "کاپ",
+    "col_league": "لیگ",
     "col_linked": "لینک",
     "col_in_war": "وار",
     "yes": "✅",
     "no": "❌",
+    "league_unknown": "—",
     "empty": "📭 عضوی در کلن پیدا نشد.",
     "fetch_error": "❌ خطا در دریافت لیست اعضا: {{message}}",
     "war_source_regular": "وضعیت وار از وار معمولی فعلی",
