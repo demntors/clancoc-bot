@@ -116,8 +116,8 @@
     "cancelled": "لغو شد."
   },
   "help": {
-    "user": "📖 <b>راهنمای کار با ربات</b>\n\nاین ربات وار و پایتخت کلن را پایش می‌کند و اعلان‌ها را خودکار در گروه می‌فرستد.\n\n<b>⚔️ وار</b>\n/war — وضعیت وار معمولی\n/cwl — وضعیت لیگ کلن‌ها\n/clan — مشخصات کلن\n/player #TAG — کارت عملکرد یک بازیکن\n\n<b>🏛 پایتخت</b>\n/capital — وضعیت Capital Hall و منطقه‌ها\n/raid — وضعیت Raid Weekend فعلی/آخر\n\n<b>🔗 اکانت کلش</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 گزارش و تنظیمات</b>\n/report — گزارش ماهانه\n/setting — زبان و اعلان‌ها (وار، CWL، کپیتال)\n/help — همین راهنما",
-    "owner": "📖 <b>راهنمای مالک ربات</b>\n\n<b>دستورات اعضا</b>\n/war /cwl /clan /player /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>فقط مالک</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG\n/joingate — جوین اجباری"
+    "user": "📖 <b>راهنمای کار با ربات</b>\n\nاین ربات وار و پایتخت کلن را پایش می‌کند و اعلان‌ها را خودکار در گروه می‌فرستد.\n\n<b>⚔️ وار</b>\n/war — وضعیت وار معمولی\n/cwl — وضعیت لیگ کلن‌ها\n/clan — مشخصات کلن\n/members — لیست اعضا (تگ، TH، لینک، وار)\n/player #TAG — کارت عملکرد یک بازیکن\n\n<b>🏛 پایتخت</b>\n/capital — وضعیت Capital Hall و منطقه‌ها\n/raid — وضعیت Raid Weekend فعلی/آخر\n\n<b>🔗 اکانت کلش</b>\n/link #TAG · /unlink #TAG · /unlinkall · /myaccounts\n\n<b>📊 گزارش و تنظیمات</b>\n/report — گزارش ماهانه\n/setting — زبان و اعلان‌ها (وار، CWL، کپیتال)\n/help — همین راهنما",
+    "owner": "📖 <b>راهنمای مالک ربات</b>\n\n<b>دستورات اعضا</b>\n/war /cwl /clan /members /player /capital /raid\n/link #TAG · /unlink · /unlinkall · /myaccounts\n/report [YYYY-MM] · /setting · /help\n\n<b>فقط مالک</b>\n/status · /maintenance · /testnotify · /testlog · /testw\n/link TELEGRAM_ID #TAG\n/joingate — جوین اجباری"
   },
   "player": {
     "usage": "📖 نحوه استفاده:\n<code>/player #TAG</code>\nمثال: <code>/player #2PP0JGV8Q</code>",
@@ -148,11 +148,29 @@
     "btn_back": "🔙 بازگشت به لیست",
     "trend_unknown": "داده کافی برای مقایسه نیست (حداقل ۵ جنگ لازم است)"
   },
+  "members": {
+    "title": "👥 اعضای کلن",
+    "summary": "{{total}} عضو · {{linked}} لینک‌شده · {{inWar}} در وار",
+    "col_name": "نام",
+    "col_tag": "تگ",
+    "col_th": "TH",
+    "col_linked": "لینک",
+    "col_in_war": "وار",
+    "yes": "✅",
+    "no": "❌",
+    "empty": "📭 عضوی در کلن پیدا نشد.",
+    "fetch_error": "❌ خطا در دریافت لیست اعضا: {{message}}",
+    "war_source_regular": "وضعیت وار از وار معمولی فعلی",
+    "war_source_cwl": "وضعیت وار از روز فعلی لیگ (CWL)",
+    "war_source_none": "الان وار فعالی ثبت نشده"
+  },
   "rate": {
-    "player": "⏳ تعداد درخواست‌های /player زیاد است.\nلطفاً حدود <b>{{sec}}</b> ثانیه دیگر تلاش کنید."
+    "player": "⏳ تعداد درخواست‌های /player زیاد است.\nلطفاً حدود <b>{{sec}}</b> ثانیه دیگر تلاش کنید.",
+    "members": "⏳ تعداد درخواست‌های /members زیاد است.\nلطفاً حدود <b>{{sec}}</b> ثانیه دیگر تلاش کنید."
   },
   "loading": {
-    "player": "⏳ در حال ساخت کارت بازیکن..."
+    "player": "⏳ در حال ساخت کارت بازیکن...",
+    "members": "⏳ در حال دریافت لیست اعضا..."
   },
   "joingate": {
     "owner_only": "⛔ این دستور فقط برای مالک ربات است.",
