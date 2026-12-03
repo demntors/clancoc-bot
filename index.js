@@ -736,7 +736,19 @@ async function main() {
   maintenance.setBot(bot);
 
   bot
-    .launch(() => {
+    .launch({
+      // `chat_member` is NOT delivered by default. Without it here, a user
+      // leaving a required chat produces no update at all and the gate keeps
+      // serving the stale cached "member" answer.
+      allowedUpdates: [
+        'message',
+        'edited_message',
+        'callback_query',
+        'inline_query',
+        'chat_member',
+        'my_chat_member',
+      ],
+    }, () => {
       botReady = true;
       console.log('[OK] Telegram bot started (launch callback)');
     })

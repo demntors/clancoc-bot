@@ -25,6 +25,14 @@ const config = require('../config');
 const { readState, readStateFresh, prime } = require('./joinGateStore');
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
+/**
+ * A "yes" answer is only trusted for a short while. The gate used to cache a
+ * positive result for the full 5 minutes, so a user who joined, was confirmed,
+ * and then left kept full access until the entry expired — the reported bug.
+ * Leaving a chat produces no update the bot sees (unless it is an admin and
+ * receives `chat_member`), so the cache is the only thing that can go stale.
+ */
+const POSITIVE_TTL_MS = 60 * 1000;
 const NEGATIVE_TTL_MS = 30 * 1000;
 /** Above this many chats the check gets slow; warn rather than silently lag. */
 const SOFT_CHAT_LIMIT = 10;
@@ -49,9 +57,26 @@ function cacheGet(chatId, userId) {
 
 function cacheSet(chatId, userId, ok) {
   memberCache.set(cacheKey(chatId, userId), {
-    expires: Date.now() + (ok ? CACHE_TTL_MS : NEGATIVE_TTL_MS),
+    expires: Date.now() + (ok ? POSITIVE_TTL_MS : NEGATIVE_TTL_MS),
     ok,
   });
+}
+
+/**
+ * Drop one user's cached answers. Called when Telegram tells us the user's
+ * membership changed (`chat_member` update) so a leave takes effect on the very
+ * next message instead of waiting for the TTL.
+ */
+function invalidateUser(userId) {
+  const suffix = `:${userId}`;
+  for (const key of memberCache.keys()) {
+    if (key.endsWith(suffix)) memberCache.delete(key);
+  }
+}
+
+/** Drop one (chat, user) pair. */
+function invalidate(chatId, userId) {
+  memberCache.delete(cacheKey(chatId, userId));
 }
 
 function clearCache() {
@@ -178,10 +203,32 @@ function isOwner(userId) {
   return userId != null && Number(userId) === Number(config.ownerTelegramId);
 }
 
+/**
+ * Telegram sends `chat_member` when someone joins, leaves or is removed from a
+ * chat the bot administers. Dropping the cached answer here means a leave takes
+ * effect on the user's very next message instead of after the positive TTL.
+ *
+ * This is an optimisation, not the guarantee: it only fires for chats where the
+ * bot is an admin, and Telegram does not deliver these updates unless they are
+ * listed in `allowed_updates`. The TTL is what bounds the staleness when this
+ * never arrives.
+ *
+ * @returns {boolean} true when the update was relevant and the cache was cleared
+ */
+function handleChatMemberUpdate(update) {
+  const chatId = update?.chat?.id;
+  const user = update?.new_chat_member?.user;
+  const userId = user?.id;
+  if (!chatId || !userId) return false;
+  invalidate(String(chatId), userId);
+  return true;
+}
+
 module.exports = {
   prime,
   refreshState,
   CACHE_TTL_MS,
+  POSITIVE_TTL_MS,
   NEGATIVE_TTL_MS,
   SOFT_CHAT_LIMIT,
   getState,
@@ -191,5 +238,8 @@ module.exports = {
   buildGateMessage,
   buildGateKeyboard,
   statusIsMember,
+  handleChatMemberUpdate,
+  invalidate,
+  invalidateUser,
   clearCache,
 };

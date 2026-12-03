@@ -5,6 +5,7 @@ const { upsertTelegramUser } = require('../services/linkService');
 const i18nContext = require('../middleware/i18nContext');
 const maintenanceMiddleware = require('../middleware/maintenance');
 const joinGateMiddleware = require('../middleware/joinGate');
+const { handleChatMemberUpdate } = require('../services/joinGateService');
 const { t } = require('../utils/i18n');
 const { isEnabled } = require('../services/maintenanceService');
 
@@ -122,6 +123,21 @@ function createBot() {
   bot.on('text', joingateTextMessage);
   bot.on('text', maintenanceTextMessage);
   bot.on('text', linkTokenMessage);
+
+  // Someone joined/left a chat the bot administers. Drop the cached membership
+  // answer so a leave blocks the very next message instead of waiting out the
+  // positive TTL. Requires `allowedUpdates` below to include 'chat_member'.
+  bot.on('chat_member', (ctx) => {
+    const update = ctx.update?.chat_member;
+    if (!update) return;
+    const relevant = handleChatMemberUpdate(update);
+    if (relevant) {
+      console.log(
+        `[JoinGate] membership changed: user ${update.new_chat_member?.user?.id} ` +
+          `in ${update.chat?.id} -> ${update.new_chat_member?.status}`
+      );
+    }
+  });
 
   bot.catch(async (err, ctx) => {
     console.error(`[Bot] Error for ${ctx.updateType}:`, err.message);
