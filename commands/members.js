@@ -65,19 +65,13 @@ async function getWarMemberTags() {
   return { tags, source };
 }
 
-/** Ladder league name from clan member payload (when API provides it). */
+/** Ladder league name from clan member payload (API field `league.name`). */
 function memberLeagueName(m) {
-  const name =
-    m?.league?.name ||
-    m?.leagueTier?.name ||
-    m?.legendStatistics?.legendTrophies != null
-      ? m?.league?.name || null
-      : null;
-  // Prefer explicit league object; empty string if unranked / missing
   if (m?.league && typeof m.league === 'object') {
-    return m.league.name || null;
+    const name = m.league.name;
+    if (name && String(name).trim()) return String(name).trim();
   }
-  return name || null;
+  return null;
 }
 
 function memberTrophies(m) {
