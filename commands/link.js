@@ -63,10 +63,12 @@ async function linkCommand(ctx) {
   await upsertTelegramUser(from);
 
   const args = (ctx.message.text || '').split(/\s+/).slice(1);
-  const isOwner = Number(from.id) === config.ownerTelegramId;
+  const isOwner =
+    from?.id != null && Number(from.id) === Number(config.ownerTelegramId);
 
   let targetTelegramId = from.id;
   let tagArg = null;
+  let ownerDirectLink = false;
 
   if (args.length === 1) {
     tagArg = args[0];
@@ -80,6 +82,8 @@ async function linkCommand(ctx) {
     }
     targetTelegramId = possibleId;
     tagArg = args[1];
+    // Owner form always skips token, even when target is the owner themself
+    ownerDirectLink = true;
   } else {
     return ctx.reply(ctx.t('link.usage'), HTML);
   }
@@ -89,14 +93,17 @@ async function linkCommand(ctx) {
     return ctx.reply(ctx.t('link_errors.invalid_tag'), HTML);
   }
 
-  // Owner linking someone else → no ownership proof required
-  if (targetTelegramId !== from.id && isOwner) {
+  // Owner: /link TELEGRAM_ID #TAG → link without ownership proof
+  if (ownerDirectLink) {
     try {
       const result = await linkAccount(targetTelegramId, clean, true);
       const tag = formatTag(result.tag);
       const name = result.name ? ` (${escapeHtml(result.name)})` : '';
       if (result.alreadyLinked) {
         return ctx.reply(ctx.t('link.already', { tag, name }), HTML);
+      }
+      if (Number(targetTelegramId) === Number(from.id)) {
+        return ctx.reply(ctx.t('link.success_self', { tag, name }), HTML);
       }
       return ctx.reply(
         ctx.t('link.success_other', { tag, name, userId: targetTelegramId }),
@@ -110,7 +117,7 @@ async function linkCommand(ctx) {
     }
   }
 
-  // Self-link: require API token verification
+  // Self-link (/link #TAG): require API token verification
   try {
     await getPlayer(clean);
   } catch (err) {
