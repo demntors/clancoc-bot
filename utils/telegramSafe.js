@@ -15,6 +15,19 @@ function isRetryableTelegramError(err) {
   return false;
 }
 
+/**
+ * Telegram rejects `editMessageText` with 400 "message is not modified" when
+ * the new text and reply markup are identical to what is already shown. That is
+ * not a failure — the screen already says what we wanted it to say — but it
+ * arrives as a thrown error, so without this check it reaches the global error
+ * handler and the user gets a scary log line plus a generic error reply for
+ * tapping the same button twice.
+ */
+function isNotModifiedError(err) {
+  const desc = String(err?.description || err?.message || '');
+  return /message is not modified/i.test(desc);
+}
+
 function getRetryAfterMs(err, attempt) {
   const retryAfter =
     err?.parameters?.retry_after ??
@@ -50,6 +63,7 @@ async function withTelegramRetry(fn, opts = {}) {
 module.exports = {
   withTelegramRetry,
   isRetryableTelegramError,
+  isNotModifiedError,
   getRetryAfterMs,
   sleep,
 };

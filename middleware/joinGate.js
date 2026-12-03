@@ -13,6 +13,7 @@ const {
   buildGateKeyboard,
   getState,
 } = require('../services/joinGateService');
+const { isNotModifiedError } = require('../utils/telegramSafe');
 
 module.exports = async function joinGateMiddleware(ctx, next) {
   if (!isEnabled()) return next();
@@ -64,8 +65,13 @@ module.exports = async function joinGateMiddleware(ctx, next) {
   if (ctx.callbackQuery?.message) {
     try {
       return await ctx.editMessageText(message, opts);
-    } catch (_) {
-      // edit fails when the content is unchanged; fall through to a fresh send
+    } catch (err) {
+      // "message is not modified" means the gate screen already says exactly
+      // this — the user tapped the same button twice. Re-sending would stack
+      // duplicate gate messages, so stop here.
+      if (isNotModifiedError(err)) return undefined;
+      // Any other edit failure (message too old, deleted) falls through to a
+      // fresh send so the user still sees why they are blocked.
     }
   }
   return ctx.reply(message, opts);
