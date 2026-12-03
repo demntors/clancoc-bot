@@ -34,6 +34,7 @@ const {
   cwlStandingsAction,
 } = cwlCommand;
 const clanCommand = require('../commands/clan');
+const membersCommand = require('../commands/members');
 const capitalCommand = require('../commands/capital');
 const { raidCommand } = capitalCommand;
 const playerCommand = require('../commands/player');
@@ -108,6 +109,7 @@ function createBot() {
   bot.action('cwl:home', cwlHomeAction);
   bot.action('cwl:standings', cwlStandingsAction);
   bot.command('clan', clanCommand);
+  bot.command('members', membersCommand);
   bot.command('capital', capitalCommand);
   bot.command('raid', raidCommand);
   bot.command('player', playerCommand);
