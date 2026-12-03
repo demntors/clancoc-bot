@@ -84,6 +84,17 @@ function memberTrophies(m) {
   return null;
 }
 
+function memberTownHall(m) {
+  if (m == null) return 0;
+  const th = m.townHallLevel ?? m.townhallLevel;
+  if (typeof th === 'number') return th;
+  if (th != null && th !== '') {
+    const n = Number(th);
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+}
+
 function isLinked(tag, linksMap) {
   return Boolean(tag && linksMap.has(tag) && (linksMap.get(tag) || []).length > 0);
 }
@@ -223,7 +234,12 @@ module.exports = async function membersCommand(ctx) {
       return ctx.reply(t('members.empty'), { parse_mode: 'HTML' });
     }
 
-    members.sort((a, b) => (memberTrophies(b) || 0) - (memberTrophies(a) || 0));
+    // Highest town hall first; same TH ordered by trophies desc
+    members.sort((a, b) => {
+      const thDiff = memberTownHall(b) - memberTownHall(a);
+      if (thDiff !== 0) return thDiff;
+      return (memberTrophies(b) || 0) - (memberTrophies(a) || 0);
+    });
 
     const tags = members.map((m) => normalizeTag(m.tag)).filter(Boolean);
     let linksMap = new Map();
@@ -270,3 +286,4 @@ module.exports.buildMembersHtml = buildMembersHtml;
 module.exports.getWarMemberTags = getWarMemberTags;
 module.exports.memberLeagueName = memberLeagueName;
 module.exports.memberTrophies = memberTrophies;
+module.exports.memberTownHall = memberTownHall;
