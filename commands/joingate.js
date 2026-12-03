@@ -299,7 +299,7 @@ async function recheckForUser(ctx, t) {
   return safeEdit(
     ctx,
     `${t('joingate.recheck_fail')}\n\n${buildGateMessage(res.failed, t)}`,
-    { reply_markup: buildGateKeyboard(res.failed) }
+    { reply_markup: buildGateKeyboard(res.failed, t) }
   );
 }
 

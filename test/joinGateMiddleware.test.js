@@ -222,6 +222,55 @@ test('the recheck handler itself is not owner-gated', async () => {
 });
 
 /**
+ * The reported bug: tapping the join button while still not a member re-rendered
+ * the gate, but the button's label flipped from Persian "عضو شدم" to the
+ * English "I joined".
+ *
+ * `buildGateKeyboard` localises the label through the `t` it is given, and falls
+ * back to the English string when `t` is missing. `recheckForUser` passed the
+ * chats but forgot `t`, so every re-render silently dropped the translation.
+ */
+test('re-rendering the gate keeps the joined button localized', async () => {
+  await configure({ enabled: true, chats: [chat({ title: 'test' })] });
+  const joingate = require('../commands/joingate');
+
+  const ctx = makeCtx({
+    userId: 999,
+    callbackData: 'jg:recheck',
+    telegram: { callApi: async () => ({ status: 'left' }) },
+  });
+  ctx.editMessageText = async (msg, opts) => {
+    ctx.calls.edit.push({ msg, opts });
+  };
+  // A translator that returns the key, so we can see which key was asked for.
+  const asked = [];
+  ctx.t = (key) => {
+    asked.push(key);
+    return key === 'joingate.btn_joined' ? 'عضو شدم' : key;
+  };
+
+  await joingate.joingateAction(ctx);
+
+  const kb = ctx.calls.edit[0]?.opts?.reply_markup;
+  const labels = kb.inline_keyboard.flat().map((b) => b.text);
+
+  assert.ok(
+    labels.some((l) => l.includes('عضو شدم')),
+    `expected the Persian label, got: ${JSON.stringify(labels)}`
+  );
+  assert.ok(
+    !labels.some((l) => l.includes('I joined')),
+    `the English fallback must not appear: ${JSON.stringify(labels)}`
+  );
+});
+
+test('the gate keyboard falls back to English only when no translator is given', () => {
+  const kb = gate.buildGateKeyboard([chat()]);
+  const labels = kb.inline_keyboard.flat().map((b) => b.text);
+  assert.ok(labels.some((l) => l.includes('I joined')));
+});
+
+/**
  * The reported bug: the owner's "check my membership" button worked once, then
  * the second tap threw
  *
