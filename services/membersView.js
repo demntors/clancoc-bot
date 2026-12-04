@@ -5,6 +5,7 @@
  * Kept free of config/database/telegram imports so the whole thing can be
  * unit-tested directly. `commands/members.js` does the I/O and calls in here.
  */
+const { normalizeTag } = require('../utils/helpers');
 
 /** Rows shown per page. Telegram's rich text has a practical size limit. */
 const PAGE_SIZE = 20;
@@ -118,11 +119,15 @@ const COMPARATORS = {
 /**
  * Normalise an API member into the shape the view uses. `linked` and `inWar`
  * are resolved by the caller because they need the DB and the war state.
+ *
+ * `tag` is stored normalised (no `#`, uppercased) because that is the form the
+ * DB column and the war roster both use as a key. Keeping the raw `#TAG` here
+ * would silently miss every lookup and render the whole clan as unlinked.
  */
 function normalizeMember(m) {
   const tag = memberTag(m);
   return {
-    tag: tag ? String(tag).trim().toUpperCase() : null,
+    tag: tag ? normalizeTag(tag) : null,
     name: m && m.name ? String(m.name) : '',
     th:
       m && (typeof m.townHallLevel === 'number' || typeof m.townhallLevel === 'number')

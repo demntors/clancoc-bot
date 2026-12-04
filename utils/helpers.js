@@ -1,8 +1,21 @@
 const { t, DEFAULT_LANG, normalizeLang } = require('./i18n');
 
+/**
+ * Canonical tag form used as a key everywhere: no `#`, no whitespace, upper
+ * case, and O folded into 0 (CoC tags never contain the letter O, so players
+ * who type one mean a zero).
+ *
+ * Trimming before stripping the `#` matters: a pasted tag arrives as `" #ABC"`,
+ * and leaving the space in makes every lookup miss.
+ */
 function normalizeTag(tag) {
   if (!tag) return null;
-  return String(tag).replace(/^#/, '').toUpperCase().replace(/O/g, '0');
+  return String(tag)
+    .trim()
+    .replace(/^#/, '')
+    .trim()
+    .toUpperCase()
+    .replace(/O/g, '0');
 }
 
 function isValidTag(tag) {

@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { t } = require('../utils/i18n');
+const { normalizeTag } = require('../utils/helpers');
 const { normalizeMember, filterMembers, sortMembers, paginate } = require('../services/membersView');
 const {
   buildMembersHtml,
@@ -36,6 +37,16 @@ const row = (over = {}) => {
 
 const warMember = (attacks) => ({ attacks });
 
+/**
+ * Build a war roster keyed the way `getWarRoster` keys it: normalized tags
+ * with no leading `#`. Using raw `#TAG` here would let a tag-normalization
+ * regression pass, which is exactly the bug this suite is meant to catch.
+ */
+const warRoster = (entries) =>
+  new Map(
+    entries.map(([tag, wm]) => [normalizeTag(tag), wm])
+  );
+
 test('the table renders one row per member on the current page', () => {
   const rows = [row({ name: 'A', tag: '#A' }), row({ name: 'B', tag: '#B' })];
   const page = paginate(rows, 1, 20);
@@ -56,7 +67,7 @@ test('a member name that looks like markup is escaped', () => {
 
 test('the war column shows attacks used, stars and a status mark', () => {
   const rows = [row({ tag: '#WAR' })];
-  const warByTag = new Map([['#WAR', warMember([{ stars: 3 }, { stars: 1 }])]]);
+  const warByTag = warRoster([['#WAR', warMember([{ stars: 3 }, { stars: 1 }])]]);
   const page = paginate(rows, 1, 20);
   const html = buildMembersHtml(rows, page, warByTag, 2, 'regular', tr);
   assert.ok(html.includes('✅ 2/2 ⭐4'), html.slice(0, 400));
@@ -65,7 +76,7 @@ test('the war column shows attacks used, stars and a status mark', () => {
 test('a member with no attacks is marked ❌, one done of two ⚠️', () => {
   const none = [row({ tag: '#NONE' })];
   const part = [row({ tag: '#PART' })];
-  const map = new Map([
+  const map = warRoster([
     ['#NONE', warMember([])],
     ['#PART', warMember([{ stars: 2 }])],
   ]);
