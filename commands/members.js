@@ -140,16 +140,15 @@ function isLinked(tag, linksMap) {
   return Boolean(tag && linksMap.has(tag) && (linksMap.get(tag) || []).length > 0);
 }
 
-/** War contribution as "2/2 ⭐4" or "—" when the member is not in the war. */
-function warCell(row, warByTag, atkPer, t) {
-  const wm = row.tag ? warByTag.get(row.tag) : null;
-  if (!wm) return '—';
-  const used = Array.isArray(wm.attacks) ? wm.attacks.length : 0;
-  const stars = Array.isArray(wm.attacks)
-    ? wm.attacks.reduce((s, a) => s + (a.stars || 0), 0)
-    : 0;
-  const mark = used >= atkPer ? '✅' : used > 0 ? '⚠️' : '❌';
-  return `${mark} ${used}/${atkPer} ⭐${stars}`;
+/**
+ * War column: whether the member is on the current war roster, nothing more.
+ *
+ * An earlier version also showed attacks used and stars. That was never asked
+ * for — this column exists to answer "is this person in the war", and mixing
+ * progress into it made the roster harder to scan.
+ */
+function warCell(row) {
+  return row.inWar ? '✅' : '—';
 }
 
 function displayName(row) {
@@ -170,7 +169,7 @@ function titleFor(args, t) {
   return t('members.title');
 }
 
-function buildMembersHtml(rows, page, warByTag, atkPer, warSource, t, title) {
+function buildMembersHtml(rows, page, warByTag, warSource, t, title) {
   const linkedCount = rows.filter((r) => r.linked).length;
   const inWarCount = rows.filter((r) => r.inWar).length;
   const heading = title || t('members.heading');
@@ -187,7 +186,7 @@ function buildMembersHtml(rows, page, warByTag, atkPer, warSource, t, title) {
       const tagDisp = escapeHtml(formatTag(row.tag || ''));
       const cupsDisp = row.trophies != null ? String(row.trophies) : '—';
       const linked = row.linked ? t('members.yes') : t('members.no');
-      const war = warCell(row, warByTag, atkPer, t);
+      const war = warCell(row);
       return `<tr>
         <td>${displayName(row)}</td>
         <td><code>${tagDisp}</code></td>
@@ -223,7 +222,7 @@ function buildMembersHtml(rows, page, warByTag, atkPer, warSource, t, title) {
   `.trim();
 }
 
-function buildMembersText(rows, page, warByTag, atkPer, warSource, t, title) {
+function buildMembersText(rows, page, warByTag, warSource, t, title) {
   const lines = [];
   lines.push(`<b>${title || t('members.heading')}</b>`);
   lines.push(
@@ -239,7 +238,7 @@ function buildMembersText(rows, page, warByTag, atkPer, warSource, t, title) {
     const cups = row.trophies != null ? String(row.trophies) : '—';
     const league = memberLeagueName(row.raw) || t('members.league_unknown');
     const linked = row.linked ? '✅' : '❌';
-    const war = warCell(row, warByTag, atkPer, t);
+    const war = warCell(row);
     lines.push(
       `${displayName(row)} <code>${escapeHtml(formatTag(row.tag || ''))}</code> TH${th} · ${cups} · ${escapeHtml(league)} ${linked} ${war}`
     );
@@ -337,9 +336,7 @@ module.exports = async function membersCommand(ctx) {
       console.warn('[/members] links lookup failed:', err.message);
     }
 
-    const { byTag: warByTag, source: warSource, war } = await getWarRoster();
-    const atkPer =
-      war?.attacksPerMember || (war?.isCwl ? 1 : 2) || 2;
+    const { byTag: warByTag, source: warSource } = await getWarRoster();
 
     const rows = members.map((m) => {
       const row = normalizeMember(m);
@@ -380,7 +377,7 @@ module.exports = async function membersCommand(ctx) {
           ctx.telegram.callApi('sendRichMessage', {
             chat_id: ctx.chat.id,
             rich_message: {
-              html: `${buildMembersHtml(filtered, page, warByTag, atkPer, warSource, t, heading)}${note}`,
+              html: `${buildMembersHtml(filtered, page, warByTag, warSource, t, heading)}${note}`,
               is_rtl: isRtl(lang),
             },
             reply_markup: pageKeyboard(args, page),
@@ -392,7 +389,7 @@ module.exports = async function membersCommand(ctx) {
       // The fallback must keep the page buttons, otherwise a roster that only
       // rendered through the plain-text path silently loses pagination.
       return ctx.reply(
-        `${buildMembersText(filtered, page, warByTag, atkPer, warSource, t, heading)}${note}`,
+        `${buildMembersText(filtered, page, warByTag, warSource, t, heading)}${note}`,
         {
           parse_mode: 'HTML',
           disable_web_page_preview: true,
@@ -411,11 +408,16 @@ module.exports = async function membersCommand(ctx) {
 };
 
 /**
- * Pagination buttons. The callback carries the whole view state so a tap does
- * not depend on anything held in memory that a restart would lose.
+ * Pagination callback.
+ *
+ * The message was sent as a rich message (HTML table), so it must be edited
+ * with `editRichMessage`. Editing it with plain `editMessageText` replaces the
+ * rich message with a wall of text and the table is gone for good — including
+ * when the user taps back, since the original message no longer exists.
  */
 module.exports.membersPageAction = async function membersPageAction(ctx) {
   const t = ctx.t.bind(ctx);
+  const lang = ctx.lang || 'fa';
   try {
     await ctx.answerCbQuery();
   } catch (_) {}
@@ -452,8 +454,7 @@ module.exports.membersPageAction = async function membersPageAction(ctx) {
       console.warn('[/members] page links lookup failed:', err.message);
     }
 
-    const { byTag: warByTag, source: warSource, war } = await getWarRoster();
-    const atkPer = war?.attacksPerMember || (war?.isCwl ? 1 : 2) || 2;
+    const { byTag: warByTag } = await getWarRoster();
 
     const rows = members.map((m) => {
       const row = normalizeMember(m);
@@ -464,33 +465,51 @@ module.exports.membersPageAction = async function membersPageAction(ctx) {
 
     const filtered = sortMembers(filterMembers(rows, args), args.sort);
     const page = paginate(filtered, pageNo, PAGE_SIZE);
-
     const pageTitle = titleFor(args, t);
-    const body = buildMembersText(filtered, page, warByTag, atkPer, warSource, t, pageTitle);
-    const view = {
-      inline_keyboard: pageKeyboard(args, page)?.inline_keyboard || [],
-    };
+
+    const html = buildMembersHtml(filtered, page, warByTag, null, t, pageTitle);
+
+    const keyboard = pageKeyboard(args, page);
+    if (keyboard) {
+      keyboard.inline_keyboard.push([
+        { text: t('members.btn_home'), callback_data: 'mem:all:th:0:1' },
+      ]);
+    }
+
+    const editRich = () =>
+      ctx.telegram.callApi('editRichMessage', {
+        chat_id: msg.chat.id,
+        message_id: msg.message_id,
+        rich_message: { html, is_rtl: isRtl(lang) },
+        reply_markup: keyboard,
+      });
 
     try {
-      if (view.inline_keyboard.length) view.inline_keyboard.push([{ text: t('members.btn_home'), callback_data: 'mem:all:th:0:1' }]);
-      await withTelegramRetry(
-        () =>
-          ctx.telegram.callApi('editMessageText', {
-            chat_id: msg.chat.id,
-            message_id: msg.message_id,
-            text: body,
-            parse_mode: 'HTML',
-            disable_web_page_preview: true,
-            reply_markup: view.inline_keyboard.length ? view : undefined,
-          }),
-        { maxRetries: config.telegramMaxRetries }
-      );
+      await withTelegramRetry(editRich, {
+        maxRetries: config.telegramMaxRetries,
+      });
+      return;
     } catch (err) {
       const desc = String(err?.description || err?.message || '');
-      if (!/message is not modified/i.test(desc)) {
-        console.warn('[/members] page edit failed:', desc.slice(0, 120));
-      }
+      if (/message is not modified/i.test(desc)) return;
+      console.warn('[/members] rich page edit failed:', desc.slice(0, 140));
     }
+
+    // The rich edit failed for a reason other than "not modified". Rather
+    // than leaving the user on a page that cannot change, replace the message
+    // with a plain-text roster that still has working buttons.
+    try {
+      await ctx.telegram.deleteMessage(msg.chat.id, msg.message_id);
+    } catch (_) {}
+
+    return ctx.reply(
+      buildMembersText(filtered, page, warByTag, null, t, pageTitle),
+      {
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+        reply_markup: keyboard,
+      }
+    );
   } catch (err) {
     console.warn('[/members] page action failed:', err.message);
   }
