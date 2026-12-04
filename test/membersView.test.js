@@ -74,7 +74,36 @@ test('normalizeMember copes with a missing or junk tag', () => {
   assert.equal(a.tag, null);
   assert.equal(a.trophies, null);
   const b = normalizeMember({ name: 'X', tag: ' #abc123 ' });
-  assert.equal(b.tag, '#ABC123', 'tags are trimmed and upper-cased');
+  assert.equal(b.tag, 'ABC123', 'tags are trimmed, upper-cased and de-hashed');
+});
+
+/**
+ * Regression: the row tag must be in the same form as the lookup keys.
+ *
+ * `getLinksForTags` keys its Map with `normalizeTag(tag)` (no `#`) and so does
+ * the war roster. When normalizeMember kept the raw `#TAG`, every lookup
+ * missed and the whole clan rendered as unlinked and not in war — a silent
+ * lie, because it looks exactly like "nobody has linked yet".
+ */
+test('a row tag matches the key form used by the link and war lookups', () => {
+  const { normalizeTag } = require('../utils/helpers');
+  const apiTag = '#2PP0JGV8Q';
+  const row = normalizeMember({ name: 'Naruto', tag: apiTag });
+
+  const linksMap = new Map([[normalizeTag(apiTag), [{ telegram_id: 1 }]]]);
+  const warByTag = new Map([[normalizeTag(apiTag), { attacks: [] }]]);
+
+  assert.equal(row.tag, normalizeTag(apiTag));
+  assert.ok(linksMap.has(row.tag), 'row.tag must hit the linksMap');
+  assert.ok(warByTag.has(row.tag), 'row.tag must hit the war roster map');
+});
+
+test('an O in an API tag still resolves against a 0 in the stored tag', () => {
+  // CoC tags never contain the letter O; players type it by mistake and the
+  // stored tag is the corrected form. normalizeTag folds O into 0.
+  const row = normalizeMember({ name: 'X', tag: '#2PP0JGV8O' });
+  const { normalizeTag } = require('../utils/helpers');
+  assert.equal(row.tag, normalizeTag('#2PP0JGV80'));
 });
 
 test('normalizeMember never produces NaN for town hall or trophies', () => {
