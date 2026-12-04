@@ -11,6 +11,7 @@ const { isEnabled } = require('../services/maintenanceService');
 
 const startCommand = require('../commands/start');
 const helpCommand = require('../commands/help');
+const { helpAction } = helpCommand;
 const appCommand = require('../commands/app');
 const linkCommand = require('../commands/link');
 const {
@@ -75,6 +76,9 @@ function createBot() {
 
   bot.start(startCommand);
   bot.help(helpCommand);
+  bot.command('help', helpCommand);
+  bot.action(/^help:(home|war|clan|capital|accounts|report|settings|owner)$/, helpAction);
+
   bot.command('app', appCommand);
   bot.command('panel', appCommand);
 
