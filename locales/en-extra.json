@@ -165,7 +165,18 @@
     "fetch_error": "❌ Failed to load members: {{message}}",
     "war_source_regular": "War column from the current regular war",
     "war_source_cwl": "War column from the current CWL day",
-    "war_source_none": "No active war right now"
+    "war_source_none": "No active war right now",
+    "heading": "👥 Clan members",
+    "title_unlinked": "🔗 Members with no link",
+    "title_linked": "✅ Linked members",
+    "title_war": "⚔️ Members in the war",
+    "title_nowar": "🛡 Members out of the war",
+    "title_th": "👥 TH{{th}} members",
+    "empty_filtered": "📭 No member matches that filter.",
+    "links_unavailable": "⚠️ Link status could not be read right now; the link column may be wrong.",
+    "usage": "❌ `{{arg}}` is not a valid option.\n\n<b>Examples:</b>\n<code>/members</code> — everyone\n<code>/members unlinked</code> — no linked account\n<code>/members war</code> — in the current war\n<code>/members th16</code> — TH16 only\n<code>/members sort:trophies</code> — sort by trophies\n<code>/members export</code> — CSV file",
+    "export_caption": "📄 Clan members (CSV)",
+    "btn_home": "🏠 Everyone"
   },
   "rate": {
     "player": "⏳ Too many /player requests.\nPlease try again in about <b>{{sec}}</b> seconds.",
