@@ -165,7 +165,18 @@
     "fetch_error": "❌ خطا در دریافت لیست اعضا: {{message}}",
     "war_source_regular": "وضعیت وار از وار معمولی فعلی",
     "war_source_cwl": "وضعیت وار از روز فعلی لیگ (CWL)",
-    "war_source_none": "الان وار فعالی ثبت نشده"
+    "war_source_none": "الان وار فعالی ثبت نشده",
+    "heading": "👥 اعضای کلن",
+    "title_unlinked": "🔗 اعضای بدون لینک",
+    "title_linked": "✅ اعضای لینک‌شده",
+    "title_war": "⚔️ اعضای حاضر در وار",
+    "title_nowar": "🛡 اعضای خارج از وار",
+    "title_th": "👥 اعضای TH{{th}}",
+    "empty_filtered": "📭 با این فیلتر عضوی پیدا نشد.",
+    "links_unavailable": "⚠️ وضعیت لینک اکانت‌ها الان قابل خواندن نیست؛ ستون لینک ممکن است نادرست باشد.",
+    "usage": "❌ «{{arg}}» شناخته نشد.\n\n<b>نمونه‌ها:</b>\n<code>/members</code> — همه اعضا\n<code>/members unlinked</code> — بدون لینک\n<code>/members war</code> — حاضر در وار\n<code>/members th16</code> — فقط TH16\n<code>/members sort:trophies</code> — مرتب بر اساس کاپ\n<code>/members export</code> — فایل CSV",
+    "export_caption": "📄 لیست اعضای کلن (CSV)",
+    "btn_home": "🏠 همه اعضا"
   },
   "rate": {
     "player": "⏳ تعداد درخواست‌های /player زیاد است.\nلطفاً حدود <b>{{sec}}</b> ثانیه دیگر تلاش کنید.",
