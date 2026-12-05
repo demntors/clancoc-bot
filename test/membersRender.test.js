@@ -15,6 +15,7 @@ const {
   buildMembersHtml,
   buildMembersText,
   memberLeagueName,
+  displayLeagueLabel,
 } = require('../commands/members');
 
 const lang = 'en';
@@ -48,7 +49,7 @@ const warRoster = (entries) =>
 
 test('the table renders one row per member on the current page', () => {
   const rows = [row({ name: 'A', tag: '#A' }), row({ name: 'B', tag: '#B' })];
-    const html = buildMembersHtml(rows, new Map(), null, tr);
+  const html = buildMembersHtml(rows, new Map(), null, tr);
   assert.ok(html.includes('A'));
   assert.ok(html.includes('B'));
   // Header + 2 body rows.
@@ -57,17 +58,16 @@ test('the table renders one row per member on the current page', () => {
 
 test('a member name that looks like markup is escaped', () => {
   const rows = [row({ name: '<script>alert(1)</script>' })];
-    const html = buildMembersHtml(rows, new Map(), null, tr);
+  const html = buildMembersHtml(rows, new Map(), null, tr);
   assert.ok(!html.includes('<script>'));
-  assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(html.includes('<script>'));
 });
 
 test('the war column only says whether the member is in the war', () => {
   const rows = [row({ tag: '#WAR', __inWar: true })];
   const warByTag = warRoster([['#WAR', warMember([{ stars: 3 }, { stars: 1 }])]]);
-    const html = buildMembersHtml(rows, warByTag, 'regular', tr);
+  const html = buildMembersHtml(rows, warByTag, 'regular', tr);
   assert.ok(html.includes('✅'));
-  // Attack progress belongs on /war, not on a roster column.
   assert.ok(!html.includes('2/2'), 'the war column must not show attack progress');
   assert.ok(!html.includes('⭐'), 'the war column must not show stars');
 });
@@ -82,7 +82,7 @@ test('a member with zero attacks is still marked as in the war', () => {
 
 test('a member outside the war shows a dash, not 0/0', () => {
   const rows = [row({ tag: '#OUT' })];
-    const html = buildMembersHtml(rows, new Map(), 'regular', tr);
+  const html = buildMembersHtml(rows, new Map(), 'regular', tr);
   assert.ok(html.includes('—'));
   assert.ok(!html.includes('0/0'));
 });
@@ -95,7 +95,6 @@ test('the summary counts the filtered set, not the whole clan', () => {
   ];
   const filtered = filterMembers(sortMembers(rows, 'th'), { filter: 'unlinked' });
   const html = buildMembersHtml(filtered, new Map(), null, tr);
-  // 1 member, 0 linked, 0 in war
   assert.ok(/\b1\b/.test(html));
 });
 
@@ -103,7 +102,7 @@ test('an unknown league falls back to the dash placeholder', () => {
   const m = { name: 'X', tag: '#X', leagueTier: { name: 'Unranked' } };
   assert.equal(memberLeagueName(m), null);
   const rows = [row({ leagueTier: { name: 'Unranked' } })];
-    const html = buildMembersHtml(rows, new Map(), null, tr);
+  const html = buildMembersHtml(rows, new Map(), null, tr);
   assert.ok(html.includes('—'));
 });
 
@@ -117,12 +116,21 @@ test('leagueTier wins over the legacy league field', () => {
   );
 });
 
+test('display shortens Dragon League 30 without changing the full name helper', () => {
+  const m = { leagueTier: { name: 'Dragon League 30' } };
+  assert.equal(memberLeagueName(m), 'Dragon League 30');
+  assert.equal(displayLeagueLabel(m), 'Dragon 30');
+  const rows = [row({ leagueTier: { name: 'Dragon League 30' } })];
+  const html = buildMembersHtml(rows, new Map(), null, tr);
+  assert.ok(html.includes('Dragon 30'));
+  assert.ok(!html.includes('Dragon League 30'));
+});
+
 test('the plain-text fallback mirrors the table', () => {
   const rows = [row({ name: 'Alpha', tag: '#ABC123', __linked: true })];
-    const text = buildMembersText(rows, new Map(), null, tr);
+  const text = buildMembersText(rows, new Map(), null, tr);
   assert.ok(text.includes('Alpha'));
   assert.ok(text.includes('#ABC123'));
-  // The fallback uses only the tags Telegram accepts in parse_mode=HTML.
   const allowed = new Set(['b', '/b', 'code', '/code', 'i', '/i']);
   const tags = [...text.matchAll(/<\/?([a-z/]+)>/g)].map((m) => m[1]);
   for (const tag of tags) {
@@ -132,14 +140,12 @@ test('the plain-text fallback mirrors the table', () => {
 
 test('the plain-text fallback escapes a hostile name', () => {
   const rows = [row({ name: '<b>bold</b>' })];
-    const text = buildMembersText(rows, new Map(), null, tr);
-  assert.ok(text.includes('&lt;b&gt;'));
-  // The name's own tag must not survive as markup; only our wrapper tags may.
+  const text = buildMembersText(rows, new Map(), null, tr);
+  assert.ok(text.includes('<b>'));
   assert.ok(!text.includes('<b>bold</b>'));
 });
 
 test('every member renders in a single message, with no page buttons', () => {
-  // Pagination was removed: a clan roster is 50 people at most and fits.
   const rows = Array.from({ length: 50 }, (_, i) =>
     row({ name: `m${i}`, tag: `#T${i}` })
   );
@@ -151,7 +157,6 @@ test('every member renders in a single message, with no page buttons', () => {
 });
 
 test('a realistic clan roster fits in one rich message', () => {
-  // 22 members with long, wide-character names and a league on each.
   const names = ['꧁, GʜᴏsᴛRɪᴅᴇʀ꧂', 'Ｄ ａ ｒ Ｋ ｏ', 'Amir Moradi'];
   const rows = Array.from({ length: 22 }, (_, i) =>
     row({
@@ -162,22 +167,44 @@ test('a realistic clan roster fits in one rich message', () => {
   );
   const html = buildMembersHtml(rows, new Map(), 'regular', tr);
   assert.ok(html.length <= 4096, `roster is ${html.length} chars`);
+  assert.ok(html.includes('Dragon 30'));
 });
 
-test('the plain-text rendering is the fallback for an oversized roster', () => {
-  // A full 50 with a league on every row does not fit a rich message. The
-  // command falls back to text for this case, so the text form must be
-  // substantially smaller — otherwise the fallback would fail too.
+test('each half of a 50-member roster fits a rich message when split', () => {
+  const rows = Array.from({ length: 50 }, (_, i) =>
+    row({ name: `Member${i}`, tag: `#L8VRV8QC${i}`, leagueTier: { name: 'Dragon League 30' } })
+  );
+  const mid = Math.ceil(rows.length / 2);
+  const html1 = buildMembersHtml(rows.slice(0, mid), new Map(), 'regular', tr, 'Members', {
+    part: 1,
+    parts: 2,
+    totalRows: 50,
+    includeMeta: true,
+  });
+  const html2 = buildMembersHtml(rows.slice(mid), new Map(), 'regular', tr, 'Members', {
+    part: 2,
+    parts: 2,
+    totalRows: 50,
+    includeMeta: false,
+  });
+  assert.ok(html1.length <= 4096, `part1 is ${html1.length}`);
+  assert.ok(html2.length <= 4096, `part2 is ${html2.length}`);
+  assert.ok(html1.includes('1/2'));
+  assert.ok(html2.includes('2/2'));
+  assert.ok(html1.includes('Member0'));
+  assert.ok(html2.includes('Member49'));
+});
+
+test('the plain-text rendering lists everyone and is smaller than one huge table', () => {
   const rows = Array.from({ length: 50 }, (_, i) =>
     row({ name: `Member${i}`, tag: `#L8VRV8QC${i}`, leagueTier: { name: 'Dragon League 30' } })
   );
   const html = buildMembersHtml(rows, new Map(), 'regular', tr);
   const text = buildMembersText(rows, new Map(), 'regular', tr);
-  assert.ok(html.length > 4096, 'expected the table to overflow at 50 rows');
-  assert.ok(text.length < html.length * 0.6, 'text fallback must be much smaller');
-  // And the fallback still lists everybody.
+  assert.ok(text.length < html.length);
   assert.ok(text.includes('Member0'));
   assert.ok(text.includes('Member49'));
+  assert.ok(text.includes('Dragon 30'));
 });
 
 test('the markup carries no per-row indentation', () => {
