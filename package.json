@@ -6,11 +6,12 @@
   "scripts": {
     "start": "node index.js",
     "db:migrate": "node database/migrate.js",
-    "test": "node --test test/*.test.js",
-    "test:watch": "node --test --watch test/*.test.js"
+    "test": "node --test test/*.test.ts test/*.test.js",
+    "test:watch": "node --test --watch test/*.test.ts test/*.test.js",
+    "typecheck": "tsc --noEmit"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.6"
   },
   "dependencies": {
     "axios": "^1.7.7",
@@ -37,5 +38,9 @@
   },
   "homepage": "https://github.com/narutello/clancoc-bot#readme",
   "author": "Sajad",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "5.9"
+  }
 }
