@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { leagueRank } = require('../services/leagueRank');
+const { leagueRank, shortenLeagueName } = require('../services/leagueRank');
 const { normalizeMember, sortMembers } = require('../services/membersView');
 
 const member = (name, league, trophies) => ({ name, tag: `#${name}`, townHallLevel: 15, trophies, leagueTier: league ? { name: league } : undefined });
@@ -45,6 +45,15 @@ test('no ranked league is null, not zero', () => {
   }
 });
 
+test('shortenLeagueName is display-only and strips the word League', () => {
+  assert.equal(shortenLeagueName('Dragon League 30'), 'Dragon 30');
+  assert.equal(shortenLeagueName('Legend League I'), 'Legend I');
+  assert.equal(shortenLeagueName('Legend I'), 'Legend I');
+  assert.equal(shortenLeagueName('Unranked'), null);
+  // Full API name and shortened label must rank the same.
+  assert.equal(leagueRank('Dragon League 30'), leagueRank(shortenLeagueName('Dragon League 30')));
+});
+
 test('a Dragon member outranks a Skeleton member despite fewer trophies', () => {
   // The exact complaint: Skeleton with 100 cups must not beat Dragon with 0.
   const rows = [
@@ -52,6 +61,15 @@ test('a Dragon member outranks a Skeleton member despite fewer trophies', () => 
     normalizeMember(member('Dragon', 'Dragon 30', 0)),
   ];
   assert.deepEqual(names(sortMembers(rows, 'trophies')), ['Dragon', 'Skeleton']);
+});
+
+test('sort:trophies still ranks full API league names (League word included)', () => {
+  const rows = [
+    normalizeMember(member('Skeleton', 'Skeleton League 1', 100)),
+    normalizeMember(member('Dragon', 'Dragon League 30', 0)),
+  ];
+  assert.deepEqual(names(sortMembers(rows, 'trophies')), ['Dragon', 'Skeleton']);
+  assert.equal(rows[1].leagueRank, 30);
 });
 
 test('inside one league, trophies decide', () => {
