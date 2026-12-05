@@ -6,6 +6,7 @@
  * unit-tested directly. `commands/members.js` does the I/O and calls in here.
  */
 const { normalizeTag } = require('../utils/helpers');
+const { leagueRank, byLeague } = require('./leagueRank');
 
 /** Rows shown per page. Telegram's rich text has a practical size limit. */
 const PAGE_SIZE = 20;
@@ -82,6 +83,28 @@ function memberTag(m) {
   return m && typeof m.tag === 'string' ? m.tag : null;
 }
 
+/**
+ * League name from a clan-member payload.
+ *
+ * Current CoC API uses `leagueTier`; older payloads send `league`. Both are
+ * objects with a `name`. Returns null when there is no ranked league —
+ * "Unranked" counts as none.
+ */
+function leagueNameOf(m) {
+  const tier =
+    m?.leagueTier && typeof m.leagueTier === 'object'
+      ? m.leagueTier
+      : m?.league && typeof m.league === 'object'
+        ? m.league
+        : null;
+  if (!tier) return null;
+  const name = tier.name;
+  if (!name || !String(name).trim()) return null;
+  const trimmed = String(name).trim();
+  if (/^unranked$/i.test(trimmed)) return null;
+  return trimmed;
+}
+
 function toggle(fn) {
   return (a, b) => {
     const left = fn(a);
@@ -108,11 +131,18 @@ function byName(a, b) {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+/**
+ * Sort orders.
+ *
+ * `trophies` is really "best player first": league tier outranks trophies,
+ * because trophies reset every weekly tournament and a low-league account can
+ * hold more cups than a Dragon-tier one. An account with no ranked league
+ * sorts below every ranked account.
+ */
 const COMPARATORS = {
-  // Highest town hall first, then most trophies: the order a clan leader
-  // scans a roster in.
-  th: (a, b) => byTh(b, a) || byTrophies(b, a) || byName(a, b),
-  trophies: (a, b) => byTrophies(b, a) || byTh(b, a) || byName(a, b),
+  // Highest town hall first, then best league, then trophies.
+  th: (a, b) => byTh(b, a) || byLeague(a, b) || byTrophies(b, a) || byName(a, b),
+  trophies: (a, b) => byLeague(a, b) || byTrophies(b, a) || byTh(b, a) || byName(a, b),
   name: byName,
 };
 
@@ -138,6 +168,9 @@ function normalizeMember(m) {
         ? Number(m.trophies)
         : null,
     league: m || null,
+    // Rank of the ranked league, or null when the account has none. Used as
+    // the primary sort key: trophies reset weekly, league tier does not.
+    leagueRank: leagueRank(leagueNameOf(m)),
     linked: Boolean(m && m.__linked),
     inWar: Boolean(m && m.__inWar),
     raw: m,

@@ -50,7 +50,7 @@ const warRoster = (entries) =>
 test('the table renders one row per member on the current page', () => {
   const rows = [row({ name: 'A', tag: '#A' }), row({ name: 'B', tag: '#B' })];
   const page = paginate(rows, 1, 20);
-  const html = buildMembersHtml(rows, page, new Map(), 2, null, tr);
+  const html = buildMembersHtml(rows, page, new Map(), null, tr);
   assert.ok(html.includes('A'));
   assert.ok(html.includes('B'));
   // Header + 2 body rows.
@@ -60,36 +60,34 @@ test('the table renders one row per member on the current page', () => {
 test('a member name that looks like markup is escaped', () => {
   const rows = [row({ name: '<script>alert(1)</script>' })];
   const page = paginate(rows, 1, 20);
-  const html = buildMembersHtml(rows, page, new Map(), 2, null, tr);
+  const html = buildMembersHtml(rows, page, new Map(), null, tr);
   assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('&lt;script&gt;'));
 });
 
-test('the war column shows attacks used, stars and a status mark', () => {
-  const rows = [row({ tag: '#WAR' })];
+test('the war column only says whether the member is in the war', () => {
+  const rows = [row({ tag: '#WAR', __inWar: true })];
   const warByTag = warRoster([['#WAR', warMember([{ stars: 3 }, { stars: 1 }])]]);
   const page = paginate(rows, 1, 20);
-  const html = buildMembersHtml(rows, page, warByTag, 2, 'regular', tr);
-  assert.ok(html.includes('✅ 2/2 ⭐4'), html.slice(0, 400));
+  const html = buildMembersHtml(rows, page, warByTag, 'regular', tr);
+  assert.ok(html.includes('✅'));
+  // Attack progress belongs on /war, not on a roster column.
+  assert.ok(!html.includes('2/2'), 'the war column must not show attack progress');
+  assert.ok(!html.includes('⭐'), 'the war column must not show stars');
 });
 
-test('a member with no attacks is marked ❌, one done of two ⚠️', () => {
-  const none = [row({ tag: '#NONE' })];
-  const part = [row({ tag: '#PART' })];
-  const map = warRoster([
-    ['#NONE', warMember([])],
-    ['#PART', warMember([{ stars: 2 }])],
-  ]);
-  const a = buildMembersHtml(none, paginate(none, 1, 20), map, 2, 'regular', tr);
-  const b = buildMembersHtml(part, paginate(part, 1, 20), map, 2, 'regular', tr);
-  assert.ok(a.includes('❌ 0/2'));
-  assert.ok(b.includes('⚠️ 1/2'));
+test('a member with zero attacks is still marked as in the war', () => {
+  const rows = [row({ tag: '#NONE', __inWar: true })];
+  const map = warRoster([['#NONE', warMember([])]]);
+  const html = buildMembersHtml(rows, paginate(rows, 1, 20), map, 'regular', tr);
+  assert.ok(html.includes('✅'));
+  assert.ok(!html.includes('❌ 0/2'));
 });
 
 test('a member outside the war shows a dash, not 0/0', () => {
   const rows = [row({ tag: '#OUT' })];
   const page = paginate(rows, 1, 20);
-  const html = buildMembersHtml(rows, page, new Map(), 2, 'regular', tr);
+  const html = buildMembersHtml(rows, page, new Map(), 'regular', tr);
   assert.ok(html.includes('—'));
   assert.ok(!html.includes('0/0'));
 });
@@ -101,7 +99,7 @@ test('the summary counts the filtered set, not the whole clan', () => {
     row({ tag: '#C', __linked: true }),
   ];
   const filtered = filterMembers(sortMembers(rows, 'th'), { filter: 'unlinked' });
-  const html = buildMembersHtml(filtered, paginate(filtered, 1, 20), new Map(), 2, null, tr);
+  const html = buildMembersHtml(filtered, paginate(filtered, 1, 20), new Map(), null, tr);
   // 1 member, 0 linked, 0 in war
   assert.ok(/\b1\b/.test(html));
 });
@@ -111,7 +109,7 @@ test('an unknown league falls back to the dash placeholder', () => {
   assert.equal(memberLeagueName(m), null);
   const rows = [row({ leagueTier: { name: 'Unranked' } })];
   const page = paginate(rows, 1, 20);
-  const html = buildMembersHtml(rows, page, new Map(), 2, null, tr);
+  const html = buildMembersHtml(rows, page, new Map(), null, tr);
   assert.ok(html.includes('—'));
 });
 
@@ -128,7 +126,7 @@ test('leagueTier wins over the legacy league field', () => {
 test('the plain-text fallback mirrors the table', () => {
   const rows = [row({ name: 'Alpha', tag: '#ABC123', __linked: true })];
   const page = paginate(rows, 1, 20);
-  const text = buildMembersText(rows, page, new Map(), 2, null, tr);
+  const text = buildMembersText(rows, page, new Map(), null, tr);
   assert.ok(text.includes('Alpha'));
   assert.ok(text.includes('#ABC123'));
   // The fallback uses only the tags Telegram accepts in parse_mode=HTML.
@@ -142,7 +140,7 @@ test('the plain-text fallback mirrors the table', () => {
 test('the plain-text fallback escapes a hostile name', () => {
   const rows = [row({ name: '<b>bold</b>' })];
   const page = paginate(rows, 1, 20);
-  const text = buildMembersText(rows, page, new Map(), 2, null, tr);
+  const text = buildMembersText(rows, page, new Map(), null, tr);
   assert.ok(text.includes('&lt;b&gt;'));
   // The name's own tag must not survive as markup; only our wrapper tags may.
   assert.ok(!text.includes('<b>bold</b>'));
