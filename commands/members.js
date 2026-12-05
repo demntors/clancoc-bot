@@ -177,12 +177,20 @@ function titleFor(args, t) {
  * @param {number} [opts.part] 1-based part index when splitting
  * @param {number} [opts.parts] total parts
  * @param {number} [opts.totalRows] full filtered count (summary)
+ * @param {number} [opts.linkedCount] full linked count when splitting
+ * @param {number} [opts.inWarCount] full in-war count when splitting
  * @param {boolean} [opts.includeMeta] summary + war note (false on continuation)
  */
 function buildMembersHtml(rows, warByTag, warSource, t, title, opts = {}) {
   const totalRows = opts.totalRows != null ? opts.totalRows : rows.length;
-  const linkedCount = rows.filter((r) => r.linked).length;
-  const inWarCount = rows.filter((r) => r.inWar).length;
+  const linkedCount =
+    opts.linkedCount != null
+      ? opts.linkedCount
+      : rows.filter((r) => r.linked).length;
+  const inWarCount =
+    opts.inWarCount != null
+      ? opts.inWarCount
+      : rows.filter((r) => r.inWar).length;
   const includeMeta = opts.includeMeta !== false;
   let heading = title || t('members.heading');
   if (opts.parts > 1 && opts.part) {
@@ -239,6 +247,14 @@ function buildMembersHtml(rows, warByTag, warSource, t, title, opts = {}) {
 
 function buildMembersText(rows, warByTag, warSource, t, title, opts = {}) {
   const totalRows = opts.totalRows != null ? opts.totalRows : rows.length;
+  const linkedCount =
+    opts.linkedCount != null
+      ? opts.linkedCount
+      : rows.filter((r) => r.linked).length;
+  const inWarCount =
+    opts.inWarCount != null
+      ? opts.inWarCount
+      : rows.filter((r) => r.inWar).length;
   const includeMeta = opts.includeMeta !== false;
   let heading = title || t('members.heading');
   if (opts.parts > 1 && opts.part) {
@@ -250,8 +266,8 @@ function buildMembersText(rows, warByTag, warSource, t, title, opts = {}) {
     lines.push(
       t('members.summary', {
         total: totalRows,
-        linked: rows.filter((r) => r.linked).length,
-        inWar: rows.filter((r) => r.inWar).length,
+        linked: linkedCount,
+        inWar: inWarCount,
       })
     );
     lines.push('');
@@ -307,7 +323,12 @@ async function sendRosterMessages(ctx, filtered, warByTag, warSource, t, heading
   const mid = Math.ceil(filtered.length / 2);
   const part1 = filtered.slice(0, mid);
   const part2 = filtered.slice(mid);
-  const optsBase = { parts: 2, totalRows: filtered.length };
+  const optsBase = {
+    parts: 2,
+    totalRows: filtered.length,
+    linkedCount: filtered.filter((r) => r.linked).length,
+    inWarCount: filtered.filter((r) => r.inWar).length,
+  };
 
   const html1 = `${buildMembersHtml(part1, warByTag, warSource, t, heading, {
     ...optsBase,
