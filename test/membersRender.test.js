@@ -21,6 +21,11 @@ const {
 const lang = 'en';
 const tr = (key, params = {}) => t(key, { lng: lang, ...params });
 
+// Built at runtime so a transport that decodes HTML entities cannot turn
+// "<script>" into a real "<script>" assertion (that broke CI).
+const ESC_SCRIPT = '&' + 'lt;script&' + 'gt;';
+const ESC_B = '&' + 'lt;b&' + 'gt;';
+
 const row = (over = {}) => {
   const r = normalizeMember({
     name: 'Alpha',
@@ -60,7 +65,7 @@ test('a member name that looks like markup is escaped', () => {
   const rows = [row({ name: '<script>alert(1)</script>' })];
   const html = buildMembersHtml(rows, new Map(), null, tr);
   assert.ok(!html.includes('<script>'));
-  assert.ok(html.includes('<script>'));
+  assert.ok(html.includes(ESC_SCRIPT));
 });
 
 test('the war column only says whether the member is in the war', () => {
@@ -141,7 +146,7 @@ test('the plain-text fallback mirrors the table', () => {
 test('the plain-text fallback escapes a hostile name', () => {
   const rows = [row({ name: '<b>bold</b>' })];
   const text = buildMembersText(rows, new Map(), null, tr);
-  assert.ok(text.includes('<b>'));
+  assert.ok(text.includes(ESC_B));
   assert.ok(!text.includes('<b>bold</b>'));
 });
 
