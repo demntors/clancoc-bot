@@ -39,9 +39,7 @@ const {
   normalizeMember,
   filterMembers,
   sortMembers,
-  paginate,
   buildCsv,
-  PAGE_SIZE,
 } = require('../services/membersView');
 
 /**
@@ -94,6 +92,9 @@ async function getWarRoster() {
 
   return { byTag, source, war: warFound };
 }
+
+/** Telegram rejects rich messages above this many characters. */
+const RICH_MESSAGE_LIMIT = 4096;
 
 /**
  * Ladder league name from clan member payload.
@@ -169,7 +170,15 @@ function titleFor(args, t) {
   return t('members.title');
 }
 
-function buildMembersHtml(rows, page, warByTag, warSource, t, title) {
+/**
+ * The roster table.
+ *
+ * Renders every row in one message — the clan is 50 people at most, so a
+ * roster fits without pagination for any realistic clan. Markup is kept
+ * compact (no per-row indentation) because the rich message has a size limit
+ * and indentation was costing roughly a third of it.
+ */
+function buildMembersHtml(rows, warByTag, warSource, t, title) {
   const linkedCount = rows.filter((r) => r.linked).length;
   const inWarCount = rows.filter((r) => r.inWar).length;
   const heading = title || t('members.heading');
@@ -181,48 +190,45 @@ function buildMembersHtml(rows, page, warByTag, warSource, t, title) {
         ? t('members.war_source_regular')
         : t('members.war_source_none');
 
-  const table = page.items
+  const table = rows
     .map((row) => {
       const tagDisp = escapeHtml(formatTag(row.tag || ''));
       const cupsDisp = row.trophies != null ? String(row.trophies) : '—';
       const linked = row.linked ? t('members.yes') : t('members.no');
       const war = warCell(row);
-      return `<tr>
-        <td>${displayName(row)}</td>
-        <td><code>${tagDisp}</code></td>
-        <td>${escapeHtml(String(row.th || '—'))}</td>
-        <td>${escapeHtml(cupsDisp)}</td>
-        <td>${displayLeague(row, t)}</td>
-        <td>${linked}</td>
-        <td>${war}</td>
-      </tr>`;
+      return (
+        `<tr><td>${displayName(row)}</td>` +
+        `<td><code>${tagDisp}</code></td>` +
+        `<td>${escapeHtml(String(row.th || '—'))}</td>` +
+        `<td>${escapeHtml(cupsDisp)}</td>` +
+        `<td>${displayLeague(row, t)}</td>` +
+        `<td>${linked}</td>` +
+        `<td>${war}</td></tr>`
+      );
     })
     .join('');
 
-  return `
-    <h2>${heading}</h2>
-    <p>${t('members.summary', {
+  return (
+    `<h2>${heading}</h2>` +
+    `<p>${t('members.summary', {
       total: rows.length,
       linked: linkedCount,
       inWar: inWarCount,
-    })}</p>
-    <p><i>${warNote}</i></p>
-    <table bordered striped compact>
-      <tr>
-        <th>${t('members.col_name')}</th>
-        <th>${t('members.col_tag')}</th>
-        <th>${t('members.col_th')}</th>
-        <th>${t('members.col_trophies')}</th>
-        <th>${t('members.col_league')}</th>
-        <th>${t('members.col_linked')}</th>
-        <th>${t('members.col_in_war')}</th>
-      </tr>
-      ${table}
-    </table>
-  `.trim();
+    })}</p>` +
+    `<p><i>${warNote}</i></p>` +
+    `<table bordered striped compact><tr>` +
+    `<th>${t('members.col_name')}</th>` +
+    `<th>${t('members.col_tag')}</th>` +
+    `<th>${t('members.col_th')}</th>` +
+    `<th>${t('members.col_trophies')}</th>` +
+    `<th>${t('members.col_league')}</th>` +
+    `<th>${t('members.col_linked')}</th>` +
+    `<th>${t('members.col_in_war')}</th>` +
+    `</tr>${table}</table>`
+  );
 }
 
-function buildMembersText(rows, page, warByTag, warSource, t, title) {
+function buildMembersText(rows, warByTag, warSource, t, title) {
   const lines = [];
   lines.push(`<b>${title || t('members.heading')}</b>`);
   lines.push(
@@ -233,7 +239,7 @@ function buildMembersText(rows, page, warByTag, warSource, t, title) {
     })
   );
   lines.push('');
-  for (const row of page.items) {
+  for (const row of rows) {
     const th = row.th || '—';
     const cups = row.trophies != null ? String(row.trophies) : '—';
     const league = memberLeagueName(row.raw) || t('members.league_unknown');
@@ -244,27 +250,6 @@ function buildMembersText(rows, page, warByTag, warSource, t, title) {
     );
   }
   return lines.join('\n');
-}
-
-/** Pagination row: ◀ 3/7 ▶ as callback buttons. */
-function pageKeyboard(args, page) {
-  const rows = [];
-  const nav = [];
-  const state = `${args.filter}:${args.sort}:${args.th || 0}`;
-  if (page.hasPrev) {
-    nav.push({ text: '◀', callback_data: `mem:${state}:${page.page - 1}` });
-  }
-  if (page.pages > 1) {
-    nav.push({
-      text: `${page.page}/${page.pages}`,
-      callback_data: 'mem:noop',
-    });
-  }
-  if (page.hasNext) {
-    nav.push({ text: '▶', callback_data: `mem:${state}:${page.page + 1}` });
-  }
-  if (nav.length) rows.push(nav);
-  return rows.length ? { inline_keyboard: rows } : undefined;
 }
 
 async function sendCsv(ctx, csv, t) {
@@ -362,41 +347,51 @@ module.exports = async function membersCommand(ctx) {
       return sendCsv(ctx, csv, t);
     }
 
-    const page = paginate(filtered, 1, PAGE_SIZE);
     const heading = titleFor(args, t);
 
     await deleteLoading(ctx, loadingMsg);
     loadingMsg = null;
 
     const note =
-      linksFailed ? `\n\n${t('members.links_unavailable')}` : '';
+      linksFailed ? `<br/><i>${t('members.links_unavailable')}</i>` : '';
 
-    try {
-      return await withTelegramRetry(
-        () =>
-          ctx.telegram.callApi('sendRichMessage', {
-            chat_id: ctx.chat.id,
-            rich_message: {
-              html: `${buildMembersHtml(filtered, page, warByTag, warSource, t, heading)}${note}`,
-              is_rtl: isRtl(lang),
-            },
-            reply_markup: pageKeyboard(args, page),
-          }),
-        { maxRetries: config.telegramMaxRetries }
-      );
-    } catch (richErr) {
-      console.warn('[/members] rich message failed, fallback:', richErr.message);
-      // The fallback must keep the page buttons, otherwise a roster that only
-      // rendered through the plain-text path silently loses pagination.
-      return ctx.reply(
-        `${buildMembersText(filtered, page, warByTag, warSource, t, heading)}${note}`,
-        {
-          parse_mode: 'HTML',
-          disable_web_page_preview: true,
-          reply_markup: pageKeyboard(args, page),
-        }
+    const html = `${buildMembersHtml(filtered, warByTag, warSource, t, heading)}${note}`;
+    const plainText = `${buildMembersText(filtered, warByTag, warSource, t, heading)}${
+      linksFailed ? `\n\n${t('members.links_unavailable')}` : ''
+    }`;
+
+    // One message, no pages. A clan tops out at 50 people; the table fits that
+    // comfortably for a normal roster, but a full 50 with long names can still
+    // exceed the rich-message limit. The plain-text rendering of the same rows
+    // is roughly half the size, so it is used when the table would not fit —
+    // the alternative would be silently dropping members.
+    const useRich = html.length <= RICH_MESSAGE_LIMIT;
+
+    if (!useRich) {
+      console.warn(
+        `[/members] roster is ${html.length} chars, using the compact text rendering`
       );
     }
+
+    if (useRich) {
+      try {
+        return await withTelegramRetry(
+          () =>
+            ctx.telegram.callApi('sendRichMessage', {
+              chat_id: ctx.chat.id,
+              rich_message: { html, is_rtl: isRtl(lang) },
+            }),
+          { maxRetries: config.telegramMaxRetries }
+        );
+      } catch (richErr) {
+        console.warn('[/members] rich message failed, fallback:', richErr.message);
+      }
+    }
+
+    return ctx.reply(plainText, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+    });
   } catch (err) {
     console.error('[/members]', err.message);
     return replaceLoadingText(
@@ -407,113 +402,6 @@ module.exports = async function membersCommand(ctx) {
   }
 };
 
-/**
- * Pagination callback.
- *
- * The message was sent as a rich message (HTML table), so it must be edited
- * with `editRichMessage`. Editing it with plain `editMessageText` replaces the
- * rich message with a wall of text and the table is gone for good — including
- * when the user taps back, since the original message no longer exists.
- */
-module.exports.membersPageAction = async function membersPageAction(ctx) {
-  const t = ctx.t.bind(ctx);
-  const lang = ctx.lang || 'fa';
-  try {
-    await ctx.answerCbQuery();
-  } catch (_) {}
-
-  const data = ctx.callbackQuery?.data || '';
-  if (data === 'mem:noop') return;
-
-  const [, filter, sort, thRaw, pageRaw] = data.split(':');
-  const args = {
-    filter: filter || 'all',
-    sort: sort || 'th',
-    th: Number(thRaw) || null,
-    exportCsv: false,
-    unknown: [],
-  };
-  const pageNo = Number(pageRaw) || 1;
-
-  const msg = ctx.callbackQuery?.message;
-  if (!msg) return;
-
-  try {
-    const clan = await getClan();
-    const members = Array.isArray(clan.memberList)
-      ? clan.memberList.slice()
-      : Array.isArray(clan.members)
-        ? clan.members.slice()
-        : [];
-    const tags = members.map((m) => normalizeTag(m.tag)).filter(Boolean);
-
-    let linksMap = new Map();
-    try {
-      linksMap = await getLinksForTags(tags);
-    } catch (err) {
-      console.warn('[/members] page links lookup failed:', err.message);
-    }
-
-    const { byTag: warByTag } = await getWarRoster();
-
-    const rows = members.map((m) => {
-      const row = normalizeMember(m);
-      row.linked = isLinked(row.tag, linksMap);
-      row.inWar = Boolean(row.tag && warByTag.has(row.tag));
-      return row;
-    });
-
-    const filtered = sortMembers(filterMembers(rows, args), args.sort);
-    const page = paginate(filtered, pageNo, PAGE_SIZE);
-    const pageTitle = titleFor(args, t);
-
-    const html = buildMembersHtml(filtered, page, warByTag, null, t, pageTitle);
-
-    const keyboard = pageKeyboard(args, page);
-    if (keyboard) {
-      keyboard.inline_keyboard.push([
-        { text: t('members.btn_home'), callback_data: 'mem:all:th:0:1' },
-      ]);
-    }
-
-    const editRich = () =>
-      ctx.telegram.callApi('editRichMessage', {
-        chat_id: msg.chat.id,
-        message_id: msg.message_id,
-        rich_message: { html, is_rtl: isRtl(lang) },
-        reply_markup: keyboard,
-      });
-
-    try {
-      await withTelegramRetry(editRich, {
-        maxRetries: config.telegramMaxRetries,
-      });
-      return;
-    } catch (err) {
-      const desc = String(err?.description || err?.message || '');
-      if (/message is not modified/i.test(desc)) return;
-      console.warn('[/members] rich page edit failed:', desc.slice(0, 140));
-    }
-
-    // The rich edit failed for a reason other than "not modified". Rather
-    // than leaving the user on a page that cannot change, replace the message
-    // with a plain-text roster that still has working buttons.
-    try {
-      await ctx.telegram.deleteMessage(msg.chat.id, msg.message_id);
-    } catch (_) {}
-
-    return ctx.reply(
-      buildMembersText(filtered, page, warByTag, null, t, pageTitle),
-      {
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-        reply_markup: keyboard,
-      }
-    );
-  } catch (err) {
-    console.warn('[/members] page action failed:', err.message);
-  }
-};
 
 module.exports.buildMembersHtml = buildMembersHtml;
 module.exports.buildMembersText = buildMembersText;
@@ -522,4 +410,3 @@ module.exports.getWarMemberTags = getWarRoster;
 module.exports.memberLeagueName = memberLeagueName;
 module.exports.memberTrophies = memberTrophies;
 module.exports.memberTownHall = memberTownHall;
-module.exports.pageKeyboard = pageKeyboard;
