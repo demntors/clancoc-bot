@@ -47,6 +47,9 @@ const UNRANKED = /^(unranked|none|unknown|no league|-|—)?$/i;
  *
  * Accepts both shapes the API has used:
  *   "Dragon League 30", "Dragon 30", "Dragon League III", "Legend I"
+ *
+ * Always pass the *full* API name here. Do not feed `shortenLeagueName`
+ * output into this function for sorting — shortening is display-only.
  */
 function leagueRank(name) {
   if (name == null) return null;
@@ -91,6 +94,26 @@ function leagueRank(name) {
 }
 
 /**
+ * Compact label for UI only (tables, plain text).
+ *
+ * "Dragon League 30" → "Dragon 30"
+ * "Legend League I" → "Legend I"
+ *
+ * Never use this for `leagueRank` / sort keys — those need the full API name
+ * so parsing stays consistent with tests and CoC payloads.
+ */
+function shortenLeagueName(name) {
+  if (name == null) return null;
+  const raw = String(name).trim();
+  if (!raw || UNRANKED.test(raw)) return null;
+  const short = raw
+    .replace(/\s*League\s*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return short || null;
+}
+
+/**
  * Compare two members by league, then trophies, then name.
  *
  * A member with no league always sorts below one who has any league — that is
@@ -109,5 +132,6 @@ function byLeague(a, b) {
 module.exports = {
   LEAGUE_BASE,
   leagueRank,
+  shortenLeagueName,
   byLeague,
 };
