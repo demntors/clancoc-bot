@@ -41,6 +41,7 @@ const {
   sortMembers,
   buildCsv,
 } = require('../services/membersView');
+const { shortenLeagueName } = require('../services/leagueRank');
 
 /**
  * Our current war roster (regular preferred, else CWL), with the per-member
@@ -97,9 +98,9 @@ async function getWarRoster() {
 const RICH_MESSAGE_LIMIT = 4096;
 
 /**
- * Ladder league name from clan member payload.
+ * Full ladder name from clan member payload (for rank / CSV source).
  * Current CoC API uses `leagueTier`; older payloads may still send `league`.
- * "Unranked" is treated as empty → UI shows —.
+ * "Unranked" is treated as empty.
  */
 function memberLeagueName(m) {
   const tier =
@@ -114,6 +115,11 @@ function memberLeagueName(m) {
   const trimmed = String(name).trim();
   if (/^unranked$/i.test(trimmed)) return null;
   return trimmed;
+}
+
+/** Display label only — never used as sort key. */
+function displayLeagueLabel(m) {
+  return shortenLeagueName(memberLeagueName(m));
 }
 
 function memberTrophies(m) {
@@ -143,10 +149,6 @@ function isLinked(tag, linksMap) {
 
 /**
  * War column: whether the member is on the current war roster, nothing more.
- *
- * An earlier version also showed attacks used and stars. That was never asked
- * for — this column exists to answer "is this person in the war", and mixing
- * progress into it made the roster harder to scan.
  */
 function warCell(row) {
   return row.inWar ? '✅' : '—';
@@ -157,7 +159,7 @@ function displayName(row) {
 }
 
 function displayLeague(row, t) {
-  const league = memberLeagueName(row.raw);
+  const league = displayLeagueLabel(row.raw);
   return league ? escapeHtml(league) : escapeHtml(t('members.league_unknown'));
 }
 
@@ -171,17 +173,21 @@ function titleFor(args, t) {
 }
 
 /**
- * The roster table.
- *
- * Renders every row in one message — the clan is 50 people at most, so a
- * roster fits without pagination for any realistic clan. Markup is kept
- * compact (no per-row indentation) because the rich message has a size limit
- * and indentation was costing roughly a third of it.
+ * @param {object} [opts]
+ * @param {number} [opts.part] 1-based part index when splitting
+ * @param {number} [opts.parts] total parts
+ * @param {number} [opts.totalRows] full filtered count (summary)
+ * @param {boolean} [opts.includeMeta] summary + war note (false on continuation)
  */
-function buildMembersHtml(rows, warByTag, warSource, t, title) {
+function buildMembersHtml(rows, warByTag, warSource, t, title, opts = {}) {
+  const totalRows = opts.totalRows != null ? opts.totalRows : rows.length;
   const linkedCount = rows.filter((r) => r.linked).length;
   const inWarCount = rows.filter((r) => r.inWar).length;
-  const heading = title || t('members.heading');
+  const includeMeta = opts.includeMeta !== false;
+  let heading = title || t('members.heading');
+  if (opts.parts > 1 && opts.part) {
+    heading = `${heading} (${opts.part}/${opts.parts})`;
+  }
 
   const warNote =
     warSource === 'cwl'
@@ -208,14 +214,17 @@ function buildMembersHtml(rows, warByTag, warSource, t, title) {
     })
     .join('');
 
-  return (
-    `<h2>${heading}</h2>` +
-    `<p>${t('members.summary', {
-      total: rows.length,
-      linked: linkedCount,
-      inWar: inWarCount,
-    })}</p>` +
-    `<p><i>${warNote}</i></p>` +
+  let html = `<h2>${heading}</h2>`;
+  if (includeMeta) {
+    html +=
+      `<p>${t('members.summary', {
+        total: totalRows,
+        linked: linkedCount,
+        inWar: inWarCount,
+      })}</p>` +
+      `<p><i>${warNote}</i></p>`;
+  }
+  html +=
     `<table bordered striped compact><tr>` +
     `<th>${t('members.col_name')}</th>` +
     `<th>${t('members.col_tag')}</th>` +
@@ -224,25 +233,33 @@ function buildMembersHtml(rows, warByTag, warSource, t, title) {
     `<th>${t('members.col_league')}</th>` +
     `<th>${t('members.col_linked')}</th>` +
     `<th>${t('members.col_in_war')}</th>` +
-    `</tr>${table}</table>`
-  );
+    `</tr>${table}</table>`;
+  return html;
 }
 
-function buildMembersText(rows, warByTag, warSource, t, title) {
+function buildMembersText(rows, warByTag, warSource, t, title, opts = {}) {
+  const totalRows = opts.totalRows != null ? opts.totalRows : rows.length;
+  const includeMeta = opts.includeMeta !== false;
+  let heading = title || t('members.heading');
+  if (opts.parts > 1 && opts.part) {
+    heading = `${heading} (${opts.part}/${opts.parts})`;
+  }
   const lines = [];
-  lines.push(`<b>${title || t('members.heading')}</b>`);
-  lines.push(
-    t('members.summary', {
-      total: rows.length,
-      linked: rows.filter((r) => r.linked).length,
-      inWar: rows.filter((r) => r.inWar).length,
-    })
-  );
-  lines.push('');
+  lines.push(`<b>${heading}</b>`);
+  if (includeMeta) {
+    lines.push(
+      t('members.summary', {
+        total: totalRows,
+        linked: rows.filter((r) => r.linked).length,
+        inWar: rows.filter((r) => r.inWar).length,
+      })
+    );
+    lines.push('');
+  }
   for (const row of rows) {
     const th = row.th || '—';
     const cups = row.trophies != null ? String(row.trophies) : '—';
-    const league = memberLeagueName(row.raw) || t('members.league_unknown');
+    const league = displayLeagueLabel(row.raw) || t('members.league_unknown');
     const linked = row.linked ? '✅' : '❌';
     const war = warCell(row);
     lines.push(
@@ -250,6 +267,79 @@ function buildMembersText(rows, warByTag, warSource, t, title) {
     );
   }
   return lines.join('\n');
+}
+
+async function sendRich(ctx, html, lang) {
+  return withTelegramRetry(
+    () =>
+      ctx.telegram.callApi('sendRichMessage', {
+        chat_id: ctx.chat.id,
+        rich_message: { html, is_rtl: isRtl(lang) },
+      }),
+    { maxRetries: config.telegramMaxRetries }
+  );
+}
+
+/**
+ * Prefer one rich message; if over the limit, two rich halves; else plain text.
+ * Never drops members.
+ */
+async function sendRosterMessages(ctx, filtered, warByTag, warSource, t, heading, linksFailed, lang) {
+  const note = linksFailed ? `<br/><i>${t('members.links_unavailable')}</i>` : '';
+  const noteText = linksFailed ? `\n\n${t('members.links_unavailable')}` : '';
+
+  const fullHtml = `${buildMembersHtml(filtered, warByTag, warSource, t, heading)}${note}`;
+
+  if (fullHtml.length <= RICH_MESSAGE_LIMIT) {
+    try {
+      return await sendRich(ctx, fullHtml, lang);
+    } catch (richErr) {
+      console.warn('[/members] rich message failed, fallback:', richErr.message);
+    }
+    const plainText = `${buildMembersText(filtered, warByTag, warSource, t, heading)}${noteText}`;
+    return ctx.reply(plainText, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+    });
+  }
+
+  // Split into two messages so a full 50 still uses tables when possible.
+  const mid = Math.ceil(filtered.length / 2);
+  const part1 = filtered.slice(0, mid);
+  const part2 = filtered.slice(mid);
+  const optsBase = { parts: 2, totalRows: filtered.length };
+
+  const html1 = `${buildMembersHtml(part1, warByTag, warSource, t, heading, {
+    ...optsBase,
+    part: 1,
+    includeMeta: true,
+  })}${note}`;
+  const html2 = buildMembersHtml(part2, warByTag, warSource, t, heading, {
+    ...optsBase,
+    part: 2,
+    includeMeta: false,
+  });
+
+  if (html1.length <= RICH_MESSAGE_LIMIT && html2.length <= RICH_MESSAGE_LIMIT) {
+    console.warn(
+      `[/members] roster is ${fullHtml.length} chars; sending as 2 rich messages (${part1.length}+${part2.length})`
+    );
+    try {
+      await sendRich(ctx, html1, lang);
+      return await sendRich(ctx, html2, lang);
+    } catch (richErr) {
+      console.warn('[/members] split rich failed, text fallback:', richErr.message);
+    }
+  }
+
+  console.warn(
+    `[/members] roster is ${fullHtml.length} chars; using plain-text rendering`
+  );
+  const plainText = `${buildMembersText(filtered, warByTag, warSource, t, heading)}${noteText}`;
+  return ctx.reply(plainText, {
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+  });
 }
 
 async function sendCsv(ctx, csv, t) {
@@ -309,9 +399,6 @@ module.exports = async function membersCommand(ctx) {
 
     const tags = members.map((m) => normalizeTag(m.tag)).filter(Boolean);
 
-    // The link lookup is the only DB call here. If it fails, say so instead of
-    // rendering a page where every member looks unlinked — that is a silent
-    // lie and it is indistinguishable from "nobody has linked yet".
     let linksMap = new Map();
     let linksFailed = false;
     try {
@@ -330,6 +417,7 @@ module.exports = async function membersCommand(ctx) {
       return row;
     });
 
+    // Sort uses row.leagueRank from full API league names (not shortened labels).
     const filtered = sortMembers(filterMembers(rows, args), args.sort);
 
     if (!filtered.length) {
@@ -352,46 +440,16 @@ module.exports = async function membersCommand(ctx) {
     await deleteLoading(ctx, loadingMsg);
     loadingMsg = null;
 
-    const note =
-      linksFailed ? `<br/><i>${t('members.links_unavailable')}</i>` : '';
-
-    const html = `${buildMembersHtml(filtered, warByTag, warSource, t, heading)}${note}`;
-    const plainText = `${buildMembersText(filtered, warByTag, warSource, t, heading)}${
-      linksFailed ? `\n\n${t('members.links_unavailable')}` : ''
-    }`;
-
-    // One message, no pages. A clan tops out at 50 people; the table fits that
-    // comfortably for a normal roster, but a full 50 with long names can still
-    // exceed the rich-message limit. The plain-text rendering of the same rows
-    // is roughly half the size, so it is used when the table would not fit —
-    // the alternative would be silently dropping members.
-    const useRich = html.length <= RICH_MESSAGE_LIMIT;
-
-    if (!useRich) {
-      console.warn(
-        `[/members] roster is ${html.length} chars, using the compact text rendering`
-      );
-    }
-
-    if (useRich) {
-      try {
-        return await withTelegramRetry(
-          () =>
-            ctx.telegram.callApi('sendRichMessage', {
-              chat_id: ctx.chat.id,
-              rich_message: { html, is_rtl: isRtl(lang) },
-            }),
-          { maxRetries: config.telegramMaxRetries }
-        );
-      } catch (richErr) {
-        console.warn('[/members] rich message failed, fallback:', richErr.message);
-      }
-    }
-
-    return ctx.reply(plainText, {
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-    });
+    return sendRosterMessages(
+      ctx,
+      filtered,
+      warByTag,
+      warSource,
+      t,
+      heading,
+      linksFailed,
+      lang
+    );
   } catch (err) {
     console.error('[/members]', err.message);
     return replaceLoadingText(
@@ -402,11 +460,11 @@ module.exports = async function membersCommand(ctx) {
   }
 };
 
-
 module.exports.buildMembersHtml = buildMembersHtml;
 module.exports.buildMembersText = buildMembersText;
 module.exports.getWarRoster = getWarRoster;
 module.exports.getWarMemberTags = getWarRoster;
 module.exports.memberLeagueName = memberLeagueName;
+module.exports.displayLeagueLabel = displayLeagueLabel;
 module.exports.memberTrophies = memberTrophies;
 module.exports.memberTownHall = memberTownHall;
